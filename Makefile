@@ -192,9 +192,21 @@ H_ALL = $(addprefix include/, common.h svnversion.h $(addsuffix .h, $(basename $
 PRE_ALL = cl_ref.pre clt_permille.pre
 INI_ALL = explanatory.ini lcdm.ini
 MISC_FILES = Makefile CPU psd_FD_single.dat myselection.dat myselection_bins.dat myevolution.dat README bbn/sBBN.dat external_Pk/* cpp
+# Python files included in the source archive by 'make tar'.
+# This does not affect the compilation of the Python wrapper.
+
+# New automatic wrapper
+#PYTHON_FILES = python/classy/classy_auto.pyx python/classy/classy.py python/setup.py python/classy/cclassy_auto.pxd python/test_class.py
+
+# Old manual wrapper
 PYTHON_FILES = python/hiclassy.pyx python/setup.py python/chiclassy.pxd python/test_class.py
 
 all: class libclass.a hiclassy
+
+# Added by Fynn Janssen: 'make generate_new_wrapper' just generates the python wrapper of C functions
+# Use it when you want to perform this step separately. This would be done anyway when you 'make classy' or 'make all'
+generate_new_wrapper:
+	$(PYTHON) python/classy_auto_gen/generator/generate_main.py
 
 libclass.a: $(TOOLS) $(SOURCE) $(EXTERNAL)
 	$(AR) $(ARFLAG)  $@ $(addprefix build/, $(TOOLS) $(SOURCE) $(EXTERNAL))
@@ -232,7 +244,10 @@ test_hyperspherical: $(TOOLS) $(TEST_HYPERSPHERICAL)
 tar: $(C_ALL) $(C_TEST) $(H_ALL) $(PRE_ALL) $(INI_ALL) $(MISC_FILES) $(HYREC) $(PYTHON_FILES)
 	tar czvf class.tar.gz $(C_ALL) $(H_ALL) $(PRE_ALL) $(INI_ALL) $(MISC_FILES) $(HYREC) $(PYTHON_FILES)
 
-classy: libclass.a python/hiclassy.pyx python/chiclassy.pxd
+# The root setup.py selects which Python wrapper to build.
+# The prerequisites cover both the manual and automatic wrappers.
+hiclassy: libclass.a python/hiclassy.pyx python/chiclassy.pxd \
+          python/classy/classy_auto.pyx python/classy/cclassy_auto.pxd
 	export CC="$(CC)" CXX="$(CXX)"; output=$$($(PYTHON) -m pip install . 2>&1); \
     echo "$$output"; \
     if echo "$$output" | grep -q "ERROR: Cannot uninstall"; then \

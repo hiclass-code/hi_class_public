@@ -7,22 +7,34 @@ authors = [
   {name = "Emilio Bellini"},
   {name = "Ignacy Sawicki"},
   {name = "Miguel Zumalacarregui"},
-  {name = "... and many more (see webpage)"}
 ]
 requires-python = ">=3.9"
-# classy.pyx imports numpy and scipy.interpolate at the top, so both are
-# needed at run time. The build itself needs numpy and cython only.
-dependencies = ["numpy", "scipy"]
+
+dependencies = [
+    "numpy",
+    "scipy",
+]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Programming Language :: C",
+    "Programming Language :: Cython",
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX",
+    "Operating System :: MacOS",
+]
 
 [project.urls]
-Homepage = "http://www.hiclass-code.net"
-# Documentation = https://readthdocs.org/hiclassy # TBD
+Homepage = "https://hiclass-code.net"
+Documentation = "https://github.com/hiclass-code/hi_class_public/wiki"
+Source = "https://github.com/hiclass-code/hi_class_public"
 
-# What python/test_class.py needs besides classy; the CI installs it with
+# What python/test_class.py needs besides hiclassy; the CI installs it with
 # pip install --group pyproject.toml:test (pip >= 25.1).
 [dependency-groups]
 test = ["numpy", "scipy", "matplotlib", "pynose", "parameterized"]
 
 [build-system]
-requires = ['setuptools','wheel','numpy','cython']
+requires = ['setuptools>=77','wheel','numpy','cython','pyyaml']
 build-backend = "setuptools.build_meta"

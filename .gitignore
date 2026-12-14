@@ -25,3 +25,6 @@ doc/manual/latex
 python/dist/
 python/hiclassy.egg-info/
 hiclassy.egg-info
+python/classy/classy_auto.cpp
+python/classy_auto_gen/generated/classy_sizes.py
+python/classy_auto_gen/generated/classy_structures.pyx
