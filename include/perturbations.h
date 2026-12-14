@@ -111,7 +111,7 @@ enum pert_possible_initial_conditions {single_clock, zero, kin_only, gravitating
  * maximum number and types of selection function (for bins of matter density or cosmic shear)
  */
 #define _SELECTION_NUM_MAX_ 100
-enum selection_type {gaussian,tophat,dirac};
+enum selection_type {gaussian,tophat,dirac,tabulated};
 
 //@}
 
