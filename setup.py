@@ -12,8 +12,8 @@ import shlex
 import tempfile
 
 # ---- choose the wrapper to build: keep exactly one line uncommented ----
-#WRAPPER = "new"     # auto-generated wrapper: python/hiclassy/hiclassy_auto.pyx + new hand-written wrapper python/hiclassy/hiclassy.py
-WRAPPER = "old"    # old hand-written wrapper:  python/hiclassy.pyx
+WRAPPER = "new"     # auto-generated wrapper: python/hiclassy/hiclassy_auto.pyx + new hand-written wrapper python/hiclassy/hiclassy.py
+#WRAPPER = "old"    # old hand-written wrapper:  python/hiclassy.pyx
 
 # Within setuptools, build_py copies a file into ./build/lib.*/hiclassy/ only if its
 # source is newer than the copy already there. Thus, simply switching WRAPPER

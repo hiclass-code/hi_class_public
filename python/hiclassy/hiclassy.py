@@ -15,7 +15,7 @@ Copyright (C) 2026  Julien Lesgourgues, Thomas Tram, Nils Schoeneberg
 # This wrapper is based on the automatic wrapper introduced in CLASS v3.4.5.
 # The build generates python/hiclassy/hiclassy_auto.pyx from CLASS headers
 # and a Cython template. HiClass extends HiClass_auto with Python methods.
-# The manual wrapper in python/hiclassy.pyx remains the default during migration.
+# The manual wrapper in python/hiclassy.pyx remains available via setup.py.
 #
 # The old wrapper was initially written and developped by Benjamin Audren,                 #
 # under the precious guidance of Karim Benabed and some supervision from JL.               #

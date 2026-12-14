@@ -195,11 +195,12 @@ MISC_FILES = Makefile CPU psd_FD_single.dat myselection.dat myselection_bins.dat
 # Python files included in the source archive by 'make tar'.
 # This does not affect the compilation of the Python wrapper.
 
-# New automatic wrapper
-#PYTHON_FILES = python/hiclassy/hiclassy_auto.pyx python/hiclassy/hiclassy.py python/setup.py python/hiclassy/chiclassy_auto.pxd python/test_class.py
-
-# Old manual wrapper
-PYTHON_FILES = python/hiclassy.pyx python/setup.py python/chiclassy.pxd python/test_class.py
+# Include both wrappers so setup.py can also select the manual fallback.
+PYTHON_FILES = setup.py pyproject.toml python/setup.py python/test_class.py \
+               python/hiclassy/__init__.py python/hiclassy/hiclassy_auto.pyx \
+               python/hiclassy/hiclassy.py python/hiclassy/chiclassy_auto.pxd \
+               $(foreach ext,py pyx yaml,$(wildcard python/hiclassy_auto_gen/generator/*.$(ext))) \
+               __init__.py python/hiclassy.pyx python/chiclassy.pxd
 
 all: class libclass.a hiclassy
 
