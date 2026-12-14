@@ -1,46 +1,22 @@
 """
-.. module:: classy
-    :synopsis: New python wrapper around CLASS
+.. module:: hiclassy
+    :synopsis: Automatic Python wrapper around hi_class
 .. moduleauthor:: Fynn Janssen <fynn.janssen@rwth-aachen.de>
 .. moduleauthor:: Benjamin Audren <benjamin.audren@epfl.ch>
 .. moduleauthor:: Julien Lesgourgues <lesgourg@physik.rwth-aachen.de>
 
-This module, classy, defines a class called Class,
-used to run and extract CLASS results.
+This module, hiclassy, defines a class called HiClass,
+used to run and extract hi_class results.
 CLASS is a cosmological theory code described at https://class-code.net
-The classy documentation can be found at https://class-code.readthedocs.io
+The upstream classy documentation can be found at https://class-code.readthedocs.io
 Copyright (C) 2026  Julien Lesgourgues, Thomas Tram, Nils Schoeneberg
 """
 
-############################################################################################
-#                    THIS IS THE *NEW* PYTHON WRAPPER OF CLASS                             #
-#                                                                                          #
-# It was created in 2026, released in v3.4.5, and maintained since then.                   #
-#                                                                                          #
-# Before that, the code was using the wrapper python/classy.pyx                            #
-# The new wrapper is fully compatible with the old one. It includes all the functions      #
-# of the old wrapper with the same syntax.                                                 #
-#                                                                                          #
-# The old wrapper can still be used by editing setup.py, changing the commented line       #
-# at the beginning, and re-building classy with 'pip3 install .'                           #
-# After the build, both the old and new wrapper provide a python module called 'classy'.   #
-#                                                                                          #
-# The documentation can be found at https://class-code.readthedocs.io                      #
-#                                                                                          #
-# Main difference between the old/new wrapper approaches:                                  #
-# - Old approach: the old wrapper python/classy.pyx used Cython and directly called a few  #
-#   selected functions in the C code.                                                      #
-# - New approach: each time classy is built, setup.py calls a script that parses all       #
-#   external functions in the C code and converts them to python using Cython. The Cython  #
-#   version of the C function can be seen in the semi-automatically-generated file         #
-#   python/classy/classy_auto.pyx. The new module python/classy/classy.py is in plain      #
-#   python, because it calls these already-translated functions.                           #
-#                                                                                          #
-# With the old wrapper, only the functions defined in python/classy.pyx were available.    #
-# With the new wrapper, in addition, all external CLASS functions are exposed to the user. #
-# External CLASS functions are defined by the generating script as all functions in        #
-# a C module xxx located before xxx_init() in the file source/xxx.cc                       #
-#                                                                                          #
+# This wrapper is based on the automatic wrapper introduced in CLASS v3.4.5.
+# The build generates python/hiclassy/hiclassy_auto.pyx from CLASS headers
+# and a Cython template. HiClass extends HiClass_auto with Python methods.
+# The manual wrapper in python/hiclassy.pyx remains the default during migration.
+#
 # The old wrapper was initially written and developped by Benjamin Audren,                 #
 # under the precious guidance of Karim Benabed and some supervision from JL.               #
 # It was further developped by the main CLASS authors, JL, Thomas Tram, Nils Schoeneberg,  #
@@ -57,11 +33,11 @@ from scipy.interpolate import UnivariateSpline
 from scipy.interpolate import interp1d
 
 
-from .classy_auto import Class_auto, CallableFloat, PHYSICAL_CONSTANTS
+from .hiclassy_auto import HiClass_auto, CallableFloat, PHYSICAL_CONSTANTS
 # The exceptions CosmoError, CosmoSevereError, CosmoComputationError have already
-# been defined in the automatically generated classy_auto (as specified in
-# classy_basics.pyx). We just need to import them here.
-from .classy_auto import CosmoError, CosmoSevereError, CosmoComputationError
+# been defined in the automatically generated hiclassy_auto (as specified in
+# hiclassy_basics.pyx). We just need to import them here.
+from .hiclassy_auto import CosmoError, CosmoSevereError, CosmoComputationError
 
 # Physical constants of CLASS (include/common.h), used by the unit conversions below
 _c_ = PHYSICAL_CONSTANTS["_c_"]
@@ -72,22 +48,22 @@ _eV_ = PHYSICAL_CONSTANTS["_eV_"]
 
 def _warn_deprecated(message):
     """
-    Warn that a classy function is deprecated. Python shows a FutureWarning by default,
+    Warn that a hiclassy function is deprecated. Python shows a FutureWarning by default,
     once for each line of the calling code (a DeprecationWarning is hidden by default
     unless the call comes from __main__).
     """
     warnings.warn(message, FutureWarning, stacklevel=3)
 
-class Class(Class_auto):
+class HiClass(HiClass_auto):
     def __init__(self, default=False):
-        # 'default' is already consumed by Class_auto.__cinit__ (called automatically at
+        # 'default' is already consumed by HiClass_auto.__cinit__ (called automatically at
         # object construction, before __init__): it only needs to be accepted here so that
-        # Class(default=True), as in the old wrapper, does not raise a TypeError.
+        # HiClass(default=True), as in the old wrapper, does not raise a TypeError.
         super().__init__()
 
     def which_wrapper(self):
-        """Print a message identifying which wrapper this classy is built on."""
-        print("This classy is based on the new, semi-auto-generated wrapper defined in python/classy/classy.py")
+        """Print a message identifying which wrapper this hiclassy is built on."""
+        print("hiclassy uses the automatic wrapper in python/hiclassy/hiclassy.py")
 
     @property
     def Omega_nu(self):
@@ -578,6 +554,111 @@ class Class(Class_auto):
 
         return cl
 
+    def _background_couplings_smg(self, z):
+        """Return the large-k effective coupling and slip at redshift z."""
+        self.compute(["background"])
+        if not self.ba.has_smg:
+            raise CosmoSevereError("SMG background couplings require an active SMG model.")
+        # Match the manual wrapper's interpolation path for numerical reproducibility.
+        tau = self.ba.background_tau_of_z(z)
+        _, bg = self.ba.background_at_tau(tau, self.ba.long_info, self.ba.inter_normal)
+        return float(bg[self.ba.index_bg_G_eff_smg]), float(bg[self.ba.index_bg_slip_eff_smg])
+
+    def G_eff_back_smg(self, z):
+        """Return the large-k limit of -2 k² Phi / (a² delta_rho) at redshift z."""
+        return self._background_couplings_smg(z)[0]
+
+    def slip_eff_back_smg(self, z):
+        """Return the large-k limit of Phi / Psi at redshift z."""
+        return self._background_couplings_smg(z)[1]
+
+    def G_matter_back_smg(self, z):
+        """Return the large-k limit of -2 k² Psi / (a² delta_rho) at redshift z."""
+        G_eff, slip = self._background_couplings_smg(z)
+        return G_eff / slip
+
+    def G_light_back_smg(self, z):
+        """Return the large-k limit of -k² (Phi + Psi) / (a² delta_rho) at redshift z."""
+        G_eff, slip = self._background_couplings_smg(z)
+        return (slip + 1) * G_eff / slip / 2
+
+    def _scalar_transfers_smg(self, z, *, velocities):
+        """Read one scalar transfer table and convert its wavenumbers to 1/Mpc."""
+        self.compute(["transfer"])
+        if not self.pt.has_density_transfers:
+            raise CosmoSevereError("No density transfer functions computed. You must add mTk to the list of outputs.")
+        if velocities and not self.pt.has_velocity_transfers:
+            raise CosmoSevereError("No velocity transfer functions computed. You must add vTk to the list of outputs.")
+        trans = self.get_transfer(z=z)
+        if "k (h/Mpc)" not in trans:
+            raise CosmoSevereError("SMG couplings require a single scalar initial condition.")
+        return trans["k (h/Mpc)"] * self.h(), trans
+
+    def _effective_coupling_smg(self, k, z, trans):
+        """Construct the comoving density perturbation in CLASS background units."""
+        back = self.get_background()
+        redshifts = back["z"]
+        aH = interp1d(redshifts, back["H [1/Mpc]"] / (1 + redshifts))(z)
+        delta_rho = np.zeros_like(trans["phi"])
+        for name, density in back.items():
+            if not name.startswith("(.)rho_"):
+                continue
+            species = name.removeprefix("(.)rho_")
+            if species in ("tot", "crit", "smg", "lambda"):
+                continue
+            rho = interp1d(redshifts, density)(z)
+            if species in ("b", "cdm"):
+                w = 0.
+            elif species in ("g", "ur"):
+                w = 1. / 3.
+            else:
+                w = interp1d(redshifts, back["(.)p_" + species] / density)(z)
+            delta = trans["d_" + species]
+            # Preserve the manual wrapper's synchronous-gauge CDM convention.
+            theta = 0. if species == "cdm" else trans["t_" + species]
+            delta_rho += 3. * rho * (delta + 3 * aH * (1. + w) * theta / k**2.)
+        return -2 * k**2 * (z + 1.)**2 * trans["phi"] / delta_rho
+
+    def G_eff_at_z_smg(self, z):
+        """Return k (1/Mpc) and -2 k² Phi / (a² delta_rho). Requires mTk and vTk."""
+        k, trans = self._scalar_transfers_smg(z, velocities=True)
+        return k, self._effective_coupling_smg(k, z, trans)
+
+    def G_eff_at_k_and_z_smg(self, k, z):
+        """Interpolate G_eff at k (1/Mpc) and redshift z."""
+        return float(interp1d(*self.G_eff_at_z_smg(z))(k))
+
+    def slip_eff_at_z_smg(self, z):
+        """Return k (1/Mpc) and the slip Phi / Psi. Requires mTk."""
+        k, trans = self._scalar_transfers_smg(z, velocities=False)
+        return k, trans["phi"] / trans["psi"]
+
+    def slip_eff_at_k_and_z_smg(self, k, z):
+        """Interpolate Phi / Psi at k (1/Mpc) and redshift z."""
+        return float(interp1d(*self.slip_eff_at_z_smg(z))(k))
+
+    def G_matter_at_z_smg(self, z):
+        """Return k (1/Mpc) and -2 k² Psi / (a² delta_rho). Requires mTk and vTk."""
+        k, trans = self._scalar_transfers_smg(z, velocities=True)
+        G_eff = self._effective_coupling_smg(k, z, trans)
+        slip = trans["phi"] / trans["psi"]
+        return k, G_eff / slip
+
+    def G_matter_at_k_and_z_smg(self, k, z):
+        """Interpolate G_matter at k (1/Mpc) and redshift z."""
+        return float(interp1d(*self.G_matter_at_z_smg(z))(k))
+
+    def G_light_at_z_smg(self, z):
+        """Return k (1/Mpc) and -k² (Phi + Psi) / (a² delta_rho). Requires mTk and vTk."""
+        k, trans = self._scalar_transfers_smg(z, velocities=True)
+        G_eff = self._effective_coupling_smg(k, z, trans)
+        slip = trans["phi"] / trans["psi"]
+        return k, (slip + 1) * G_eff / slip / 2
+
+    def G_light_at_k_and_z_smg(self, k, z):
+        """Interpolate G_light at k (1/Mpc) and redshift z."""
+        return float(interp1d(*self.G_light_at_z_smg(z))(k))
+
     def z_of_r(self, z):
         """
         Return the comoving radius r(z) and the derivative dz/dr.
@@ -770,6 +851,57 @@ class Class(Class_auto):
         _warn_deprecated('pk_lin_at_k_and_z is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output, cdmbar) with cdmbar = True or False.')
 
         return self.get_pk_all(k, z, pk_output = pk_output, cdmbar = cdmbar)
+
+    def _weyl_output(self, *, linear):
+        self.compute(["fourier"])
+        if not self.pt.has_pk_weyl:
+            raise CosmoSevereError("No power spectrum computed. You must add wPk to the list of outputs.")
+        if linear or self.fo.method == self.fo.nl_none:
+            return self.fo.pk_linear
+        return self.fo.pk_nonlinear
+
+    def pk_weyl(self, k, z):
+        """Return k⁴ P_W(k,z) in 1/Mpc for W = (phi + psi)/2 and k in 1/Mpc.
+
+        Requires wPk. Nonlinear Weyl power is unsupported and raises
+        CosmoSevereError. Use pk_weyl_lin when nonlinear matter is enabled.
+        Below the native grid the C routine scales the result as k**n_s
+        only for a single analytic adiabatic power law without running.
+        It rejects nonpositive k, high-k and redshift extrapolation.
+        """
+        output = self._weyl_output(linear=False)
+        return self.fo.fourier_pk_weyl_at_k_and_z(output, k, z)[0]
+
+    def pk_weyl_lin(self, k, z):
+        """Return linear k⁴ P_W in 1/Mpc even with nonlinear matter enabled.
+
+        The inputs, units and extrapolation limits are those of pk_weyl.
+        """
+        output = self._weyl_output(linear=True)
+        return self.fo.fourier_pk_weyl_at_k_and_z(output, k, z)[0]
+
+    def _weyl_grid(self, k, z, k_size, z_size, mu_size, *, linear):
+        shape = (k_size, z_size, mu_size)
+        if k.ndim != 3 or z.ndim != 1 or any(n > dim for n, dim in zip(shape, k.shape)) or z_size > z.size:
+            raise ValueError("Expected k[k_size, z_size, mu_size] and z[z_size] covering the requested grid.")
+        output = self._weyl_output(linear=linear)
+        evaluate = self.fo.fourier_pk_weyl_at_k_and_z
+        result = np.empty(shape, dtype=np.float64)
+        for i, j, m in np.ndindex(shape):
+            result[i, j, m] = evaluate(output, k[i, j, m], z[j])[0]
+        return result
+
+    def get_pk_weyl(self, k, z, k_size, z_size, mu_size):
+        """Evaluate pk_weyl on a (k_size, z_size, mu_size) grid of k in 1/Mpc.
+
+        The second axis indexes the one-dimensional redshift array z.
+        Returns a float64 array of the same requested shape in 1/Mpc.
+        """
+        return self._weyl_grid(k, z, k_size, z_size, mu_size, linear=False)
+
+    def get_pk_weyl_lin(self, k, z, k_size, z_size, mu_size):
+        """Evaluate pk_weyl_lin on the same grid and in the same units as get_pk_weyl."""
+        return self._weyl_grid(k, z, k_size, z_size, mu_size, linear=True)
 
     def pk_lin(self, k, z):
         """
@@ -1088,7 +1220,7 @@ class Class(Class_auto):
 
         Return different versions of the power spectrum P_m(k,z) (in Mpc**3)
         for arrays of k values (in 1/Mpc) and z values with arbitrary shape.
-        The optional argument nonlinear (already there in old wrapper python/classy.pyx) can be set to True for
+        The optional argument nonlinear (already there in old wrapper python/hiclassy.pyx) can be set to True for
         non-linear (default) or False for linear.
         Alternatively, the new optional argument pk_output can be set to 'linear' (default), 'non_linear',
         'numerical_nowiggle' or 'analytical_nowiggle'. Only one of 'nonlinear' and 'pk_output' may be passed;
@@ -1344,10 +1476,10 @@ class Class(Class_auto):
 
         # consistency checks
         if self.fo.has_pk_matter == False:
-            raise CosmoSevereError("You ask classy to return an array of P(k,z) values, but the input parameters sent to CLASS did not require any P(k,z) calculations; add 'mPk' in 'output'")
+            raise CosmoSevereError("You ask hiclassy to return an array of P(k,z) values, but the input parameters sent to CLASS did not require any P(k,z) calculations; add 'mPk' in 'output'")
 
         if nonlinear == True and self.fo.method == self.fo.nl_none:
-            raise CosmoSevereError("You ask classy to return an array of nonlinear P(k,z) values, but the input parameters sent to CLASS did not require any non-linear P(k,z) calculations; add e.g. 'halofit' or 'HMcode' in 'nonlinear'")
+            raise CosmoSevereError("You ask hiclassy to return an array of nonlinear P(k,z) values, but the input parameters sent to CLASS did not require any non-linear P(k,z) calculations; add e.g. 'halofit' or 'HMcode' in 'nonlinear'")
 
         # check wich type of P(k) to return (total or clustering only, i.e. without massive neutrino contribution)
         if (only_clustering_species == True):
@@ -1360,7 +1492,7 @@ class Class(Class_auto):
         # For nonlinear, we have to additionally cut out the linear values
 
         if self.fo.ln_tau_size == 1:
-            raise CosmoSevereError("You ask classy to return an array of P(k,z) values, but the input parameters sent to CLASS did not require any P(k,z) calculations for z>0; pass either a list of z in 'z_pk' or one non-zero value in 'z_max_pk'")
+            raise CosmoSevereError("You ask hiclassy to return an array of P(k,z) values, but the input parameters sent to CLASS did not require any P(k,z) calculations for z>0; pass either a list of z in 'z_pk' or one non-zero value in 'z_max_pk'")
         else:
             fo_ln_tau = self.fo.ln_tau
             for index_tau in range(self.fo.ln_tau_size):
@@ -1451,7 +1583,7 @@ class Class(Class_auto):
 
         # consistency checks
         if (self.pt.has_density_transfers == False) and (self.pt.has_velocity_transfers == False):
-            raise CosmoSevereError("You ask classy to return transfer functions, but the input parameters sent to CLASS did not require any T(k,z) calculations; add 'dTk' and/or 'vTk' in 'output'")
+            raise CosmoSevereError("You ask hiclassy to return transfer functions, but the input parameters sent to CLASS did not require any T(k,z) calculations; add 'dTk' and/or 'vTk' in 'output'")
 
         if not self.pt.has_scalars:
             raise CosmoSevereError("get_transfer_and_k_and_z() has been written assuming scalar modes are requested, but you did not ask for scalars; add 's' to the input parameter 'modes'")
@@ -1483,7 +1615,7 @@ class Class(Class_auto):
         # the ln(times) of interest are stored in self.fo.ln_tau[index_tau]
 
         if self.pt.ln_tau_size == 1:
-            raise CosmoSevereError("You ask classy to return an array of T_x(k,z) values, but the input parameters sent to CLASS did not require any transfer function calculations for z>0; pass either a list of z in 'z_pk' or one non-zero value in 'z_max_pk'")
+            raise CosmoSevereError("You ask hiclassy to return an array of T_x(k,z) values, but the input parameters sent to CLASS did not require any transfer function calculations for z>0; pass either a list of z in 'z_pk' or one non-zero value in 'z_max_pk'")
         else:
             pt_ln_tau = self.pt.ln_tau
             for index_tau in range(self.pt.ln_tau_size):
@@ -1890,6 +2022,56 @@ class Class(Class_auto):
             f[iz] = array_pvecback[self.ba.index_bg_f]
 
         return (f[0] if np.isscalar(z) else f)
+
+    def scale_dependent_growth_factor_at_z(self, z):
+        """Return k (1/Mpc) and D(k,z) = delta_m(k,z)/delta_m(k,0). Requires mTk."""
+        k, trans = self._scalar_transfers_smg(z, velocities=False)
+        today = trans if z == 0 else self.get_transfer(z=0.)
+        return k, trans["d_m"] / today["d_m"]
+
+    def scale_dependent_growth_factor_at_k_and_z(self, k, z):
+        """Return sqrt(P_lin(k,z)/P_lin(k,0)) for k in 1/Mpc. Requires mPk."""
+        return self.scale_dependent_growth_factor_D(k, z, h_units=False, nonlinear=False)
+
+    def _growth_rate_from_factor(self, growth, D, z, z_step):
+        """Differentiate D using the manual wrapper's redshift stencils."""
+        if z_step <= 0:
+            raise ValueError("z_step must be positive")
+        z_max = self.pt.z_max_pk
+        # Keep a centred difference down to one tenth of the requested step.
+        # The manual wrapper uses different equality tests at the two ends.
+        if z_max >= z + z_step:
+            if z <= z_step / 10:
+                dz = z_step / 10
+                return -(1 + z) * ((growth(z + dz) - D) / dz) / D
+            dz = min(z, z_step)
+        elif z_max >= z + z_step / 10:
+            dz = z_max - z
+        else:
+            dz = z_step / 10
+            if z < dz:
+                raise CosmoSevereError("Increase z_max_pk or reduce z_step to compute the growth rate.")
+            return -(1 + z) * ((D - growth(z - dz)) / dz) / D
+
+        if dz > z:
+            raise CosmoSevereError("Increase z_max_pk or reduce z_step to compute the growth rate.")
+        dDdz = (growth(z + dz) - growth(z - dz)) / (2. * dz)
+        return -(1 + z) * dDdz / D
+
+    def scale_dependent_growth_factor_f_at_z(self, z, z_step=0.1):
+        """Return k (1/Mpc) and d ln D/d ln a from matter transfers. Requires mTk."""
+        k, D = self.scale_dependent_growth_factor_at_z(z)
+        def growth(redshift):
+            return self.scale_dependent_growth_factor_at_z(redshift)[1]
+
+        return k, self._growth_rate_from_factor(growth, D, z, z_step)
+
+    def scale_dependent_growth_factor_f_at_k_and_z(self, k, z, z_step=0.1):
+        """Return d ln D/d ln a from linear matter power at k in 1/Mpc. Requires mPk."""
+        def growth(redshift):
+            return self.scale_dependent_growth_factor_at_k_and_z(k, redshift)
+
+        return self._growth_rate_from_factor(growth, growth(z), z, z_step)
 
     def scale_dependent_growth_factor_f(self, k, z, h_units=False, nonlinear=False):
         """

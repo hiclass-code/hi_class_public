@@ -1,6 +1,6 @@
 """
-Runs all the scripts to auto-generate cclassy_auto.pxd and
-partially generate classy_auto.pyx
+Runs all the scripts to auto-generate chiclassy_auto.pxd and
+partially generate hiclassy_auto.pyx
 Author: Fynn Janssen, July 2025
 """
 
@@ -13,11 +13,11 @@ dirname     = os.path.dirname(__file__)
 
 
 # Automatically generate the wrapper by calling the subscripts:
-# generate_sizes:       generates classy_sizes.py
-# generate_pxd:         generates cclassy_auto.pxd
-# generate_structures:  generates classy_structures.pyx (classes exposing
+# generate_sizes:       generates hiclassy_sizes.py
+# generate_pxd:         generates chiclassy_auto.pxd
+# generate_structures:  generates hiclassy_structures.pyx (classes exposing
 #                       the C enums, structures and functions)
-# generate_pyx:         merges classy_basics.pyx and classy_structures.pyx into classy_auto.pyx
+# generate_pyx:         merges hiclassy_basics.pyx and hiclassy_structures.pyx into hiclassy_auto.pyx
 
 
 # List of files to execute in order
@@ -31,8 +31,8 @@ except subprocess.CalledProcessError:
     print("\n" + "=" * 80)
     print("ERROR: The python wrapper could not be generated automatically.")
     print("To see the underlying error, retry manually to generate the wrapper with:")
-    print("   $ python python/classy_auto_gen/generator/generate_main.py")
+    print("   $ python python/hiclassy_auto_gen/generator/generate_main.py")
     print("=" * 80 + "\n")
-    # The next line aborts the build of classy when the wrapper could not be generated automatically.
+    # The next line aborts the build of hiclassy when the wrapper could not be generated automatically.
     sys.exit(1)
 print(f"Time to generate the wrapper: \033[92m{time.time()-t:.2f}s\033[0m")

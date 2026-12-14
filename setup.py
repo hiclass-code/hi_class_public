@@ -12,10 +12,10 @@ import shlex
 import tempfile
 
 # ---- choose the wrapper to build: keep exactly one line uncommented ----
-#WRAPPER = "new"     # auto-generated wrapper: python/classy/classy_auto.pyx + new hand-written wrapper python/classy/classy.py
+#WRAPPER = "new"     # auto-generated wrapper: python/hiclassy/hiclassy_auto.pyx + new hand-written wrapper python/hiclassy/hiclassy.py
 WRAPPER = "old"    # old hand-written wrapper:  python/hiclassy.pyx
 
-# Within setuptools, build_py copies a file into ./build/lib.*/classy/ only if its
+# Within setuptools, build_py copies a file into ./build/lib.*/hiclassy/ only if its
 # source is newer than the copy already there. Thus, simply switching WRAPPER
 # without clearing a previous build would mix up versions and create problems.
 # The following lines remove the directories of setuptools (build/lib.*, build/temp.*,
@@ -48,11 +48,11 @@ print("BIN_DIR",bin_dir)
 root_folder = os.path.dirname(os.path.abspath(__file__))
 
 def generate_new_wrapper():
-    # The "new" wrapper's Cython sources (python/classy/cclassy_auto.pxd,
-    # python/classy/classy_auto.pyx) are auto-generated from the C headers by
+    # The "new" wrapper's Cython sources (python/hiclassy/chiclassy_auto.pxd,
+    # python/hiclassy/hiclassy_auto.pyx) are auto-generated from the C headers by
     # generate_main.py. 'pip install .' always compiles the extension against a
     # freshly (re)generated wrapper.
-    generator = os.path.join(root_folder, "python", "classy_auto_gen", "generator", "generate_main.py")
+    generator = os.path.join(root_folder, "python", "hiclassy_auto_gen", "generator", "generate_main.py")
     # check_call aborts the install if generation fails.
     sbp.check_call([sys.executable, generator])
 
@@ -140,14 +140,14 @@ if WRAPPER == "old":
                            depends=["libclass.a","python/chiclassy.pxd"]
                            )
 elif WRAPPER == "new":
-    hiclassy_ext = Extension("classy.classy_auto", [os.path.join("python", "classy", "classy_auto.pyx")],
+    hiclassy_ext = Extension("hiclassy.hiclassy_auto", [os.path.join("python", "hiclassy", "hiclassy_auto.pyx")],
                            include_dirs=[np.get_include(), include_folder, heat_folder, recfast_folder, hyrec_folder, hiclass_folder, hmcode_folder, halofit_folder,
-                                         os.path.join(root_folder, "python", "classy")],
+                                         os.path.join(root_folder, "python", "hiclassy")],
                            libraries=liblist,
                            library_dirs=library_dirs,
                            language="c++",
                            extra_compile_args=["-std=c++11"],
-                           depends=["libclass.a","python/classy/cclassy_auto.pxd"]
+                           depends=["libclass.a","python/hiclassy/chiclassy_auto.pxd"]
                            )
 else:
     raise ValueError("WRAPPER must be either 'old' or 'new', got %r" % WRAPPER)
@@ -158,7 +158,7 @@ hiclassy_ext.cython_directives = {'language_level': "3" if sys.version_info.majo
 
 
 # 2. Check what files to include (only needed for the old wrapper, which is
-# installed by copying the whole repository into the 'classy' package)
+# installed by copying the whole repository into the 'hiclassy' package)
 def package_files(directory):
     paths = []
     direcs = []
@@ -169,6 +169,12 @@ def package_files(directory):
             (path.startswith(os.path.join(directory,"external")) and not 'RealSpaceInterface' in path)):
           print("INCLUDING", path, filenames)
           for filename in filenames:
+              # Explicit package data can bypass the exclusions in MANIFEST.in.
+              if filename in ("hiclassy.cpp", "hiclassy.c"):
+                  continue
+              if filename.endswith((".o", ".opp", ".a", ".so", ".dylib", ".dll",
+                                    ".pyc", ".pyo", ".pyd", ".gch")):
+                  continue
               paths.append(os.path.join(path, filename))
     return paths
 
@@ -199,13 +205,13 @@ class hiclassy_builder(build_ext):
 
       if WRAPPER == "old":
         # the old wrapper sets CLASS's base_path itself, at runtime, to the
-        # installed package directory (see Class.__cinit__ in classy.pyx):
+        # installed package directory (see HiClass.__cinit__ in hiclassy.pyx):
         # the CLASSDIR compiled in here is only a fallback.
         env['CLASSDIR'] = path_install
       else:
         # the new wrapper also sets CLASS's base_path itself, at runtime, to the
-        # installed package directory (see Class_auto.__cinit__ in
-        # classy_auto_gen/generator/classy_basics.pyx) whenever the classy/external/
+        # installed package directory (see HiClass_auto.__cinit__ in
+        # hiclassy_auto_gen/generator/hiclassy_basics.pyx) whenever the hiclassy/external/
         # data files declared below as package_data were actually bundled with the
         # install. The CLASSDIR compiled in here (the source tree) is only a
         # fallback, used e.g. in a development checkout without that bundled data.
@@ -219,22 +225,22 @@ class hiclassy_builder(build_ext):
 
 # Only used for WRAPPER == "new": the data files CLASS reads at runtime (sBBN, HyRec,
 # heating, distortions) live under the repository's "external/" directory, outside the
-# "python/classy" package directory. We copy those *.dat files, and the python script
+# "python/hiclassy" package directory. We copy those *.dat files, and the python script
 # that distortions.c runs to compute the files of a new detector
 # (distortions/generate_PCA_files.py), into
-# build_lib/classy/external/... after the normal build_py step, landing them at
-# <site-packages>/classy/external/... -- right where Class_auto.__cinit__'s base_path
-# (see classy_auto_gen/generator/classy_basics.pyx) expects to find them, making the
+# build_lib/hiclassy/external/... after the normal build_py step, landing them at
+# <site-packages>/hiclassy/external/... -- right where HiClass_auto.__cinit__'s base_path
+# (see hiclassy_auto_gen/generator/hiclassy_basics.pyx) expects to find them, making the
 # installed package relocatable instead of depending on the build-time source tree
 # (see the CLASSDIR comment above).
 EXTERNAL_DATA_SUBDIRS = ["bbn", "distortions", "heating", "HyRec2020"]
 
-class classy_build_py(build_py):
+class hiclassy_build_py(build_py):
     def run(self):
         super().run()
         if WRAPPER != "new":
             return
-        dest_root = os.path.join(self.build_lib, "classy", "external")
+        dest_root = os.path.join(self.build_lib, "hiclassy", "external")
         for sub in EXTERNAL_DATA_SUBDIRS:
             src_dir = os.path.join(root_folder, "external", sub)
             dst_dir = os.path.join(dest_root, sub)
@@ -263,9 +269,9 @@ else:
         version=VERSION,
         description='Python interface to the Cosmological Boltzmann code hi_class',
         url='https://hiclass-code.net',
-        cmdclass={'build_ext': hiclassy_builder, 'build_py': classy_build_py},
+        cmdclass={'build_ext': hiclassy_builder, 'build_py': hiclassy_build_py},
         ext_modules=[hiclassy_ext],
-        packages = ["classy"],
-        package_dir={"classy": os.path.join("python","classy")},
+        packages = ["hiclassy"],
+        package_dir={"hiclassy": os.path.join("python","hiclassy")},
         zip_safe=False
     )

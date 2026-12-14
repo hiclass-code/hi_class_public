@@ -488,8 +488,8 @@ struct background
   int index_bi_logH;       /**< {B} Hubble rate factor */
   int index_bi_phi_smg;   /**< scalar field */
   int index_bi_phi_prime_smg;   /**< scalar field derivative wrt conformal time*/
-  int index_bi_delta_M2_smg; //*> integrate the Planck mass (only in certain parameterizations **/
-  int index_bi_rho_smg; //*> integrate the smg energy density (only in certain parameterizations) **/
+  int index_bi_delta_M2_smg; /**< integrate the Planck mass (only in certain parameterizations) */
+  int index_bi_rho_smg;      /**< integrate the smg energy density (only in certain parameterizations) */
 
   int index_bi_time;    /**< {C} proper (cosmological) time in Mpc */
   int index_bi_rs;      /**< {C} sound horizon */

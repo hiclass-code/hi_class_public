@@ -149,6 +149,12 @@ fourier:
     malloc_pointers:  ["out_pk_ic"]
     malloc_sizes:     [["ic_ic_size"]]
 
+  # wPk alone skips fourier_indices(). Use the scalar pair count from
+  # fourier_weyl_allocate(), and avoid reading primordial data without wPk.
+  - function:         "fourier_pk_weyl_at_k_and_z"
+    malloc_pointers:  ["out_pk_ic"]
+    exact_malloc_sizes: [["self._ptr_to_pm.ic_ic_size[self._pm_instance._ptr_to_pt.index_md_scalars] if self._internal_struct.has_pk_weyl and self._pm_instance._ptr_to_pt.has_scalars else 0"]]
+
   - function:         "fourier_pks_at_k_and_z"
     malloc_pointers:  ["out_pk_ic", "out_pk_cb_ic"]
     malloc_sizes:     [["ic_ic_size"], ["ic_ic_size"]]

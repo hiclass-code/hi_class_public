@@ -1,8 +1,8 @@
 """
-Define headers for the part of the module 'classy' called 'classy_auto',
+Define headers for the part of the module 'hiclassy' called 'hiclassy_auto',
 which is a semi-automatic-generated Cython wrapper of the CLASS C code.
-The module 'classy' inherits from its properties and
-completes them with the end-user functions defined manually in classy.py
+The module 'hiclassy' inherits from its properties and
+completes them with the end-user functions defined manually in hiclassy.py
 Author: Fynn Janssen, July 2025
 """
 
@@ -11,24 +11,25 @@ Author: Fynn Janssen, July 2025
 ##############################################################
 # This file is re-generated at each build 'pip install .',   #
 # when setup.py calls generate_new_wrapper(), which executes #
-# python/classy_auto_gen/generator/generate_main.py,         #
+# python/hiclassy_auto_gen/generator/generate_main.py,       #
 # which executes
-# python python/classy_auto_gen/generator/generate_pxd.py.   #
+# python python/hiclassy_auto_gen/generator/generate_pxd.py. #
 # If you made changes in CLASS, they will automatically      #
 # be applied to this file in the next build.                 #
 #                                                            #
-# To change/add functionalities in 'classy', you simply      #
-# need to edit python/classy/classy.py                       #
+# To change/add functionalities in 'hiclassy', you simply    #
+# need to edit python/hiclassy/hiclassy.py                   #
 #                                                            #
-# (For advanced structural changes in 'classy_auto', you     #
+# (For advanced structural changes in 'hiclassy_auto', you   #
 # would need to edit some files in                           #
-# python/classy_auto_gen/generator/)                         #
+# python/hiclassy_auto_gen/generator/)                       #
 #                                                            #
 # More details in: https://class-code.readthedocs.io         #
 ##############################################################
 
 cdef extern from 'class.h':
     cdef char[10] _VERSION_
+    const char * _HI_CLASS_VERSION_
     ctypedef char FileArg[40]
     ctypedef char* ErrorMsg
     ctypedef char FileName[256]
@@ -79,6 +80,34 @@ cdef extern from 'class.h':
     cdef enum equation_of_state:
         CLP
         EDE
+
+    cdef enum gravity_model:
+        propto_omega
+        propto_omega_bh
+        propto_scale
+        constant_alphas
+        eft_alphas_power_law
+        eft_gammas_power_law
+        eft_gammas_exponential
+        galileon
+        glpv_galileon
+        nkgb
+        brans_dicke
+        quintessence_monomial
+        quintessence_tracker
+        alpha_attractor_canonical
+        cccg_exp
+
+    cdef enum gravity_submodel:
+        unspecified
+        cccg_exp_normal
+        cccg_exp_canonical
+
+    cdef enum expansion_model:
+        lcdm
+        wowa
+        wowa_w
+        wede
 
     cdef enum varconst_dependence:
         varconst_none
@@ -135,6 +164,15 @@ cdef extern from 'class.h':
         ncdmfa_off
         ncdmfa_on
 
+    cdef enum qs_smg_flags:
+        qs_smg_fd_0
+        qs_smg_qs_1
+        qs_smg_fd_2
+        qs_smg_qs_3
+        qs_smg_fd_4
+        qs_smg_qs_5
+        qs_smg_fd_6
+
     cdef enum tca_method:
         first_order_MB
         first_order_CAMB
@@ -178,6 +216,13 @@ cdef extern from 'class.h':
         vm_massless_approximation
         vm_exact
 
+    cdef enum possible_methods_qs_smg:
+        automatic
+        fully_dynamic
+        quasi_static
+        fully_dynamic_debug
+        quasi_static_debug
+
     cdef enum possible_gauges:
         newtonian
         synchronous
@@ -185,6 +230,13 @@ cdef extern from 'class.h':
     cdef enum hierarchies:
         optimal
         tam
+
+    cdef enum pert_possible_initial_conditions:
+        single_clock
+        zero
+        kin_only
+        gravitating_attr
+        ext_field_attr
 
     cdef enum selection_type:
         gaussian
@@ -377,6 +429,52 @@ cdef extern from 'class.h':
         double varconst_me
         int varconst_dep
         double varconst_transition_redshift
+        double hubble_friction
+        int hubble_evolution
+        double wede_Omega_e_regularizer_smg
+        int gravity_model_smg
+        int gravity_submodel_smg
+        int expansion_model_smg
+        short initial_conditions_set_smg
+        short parameters_tuned_smg
+        short is_quintessence_smg
+        double Omega0_smg
+        double Omega_smg_debug
+        short attractor_ic_smg
+        double xi_0_smg
+        double phi_0_smg
+        double M2_0_smg
+        double cs2_safe_smg
+        double D_safe_smg
+        double ct2_safe_smg
+        double M2_safe_smg
+        double kineticity_safe_smg
+        double quintessence_w_safe_smg
+        double min_M2_smg
+        double min_ct2_smg
+        double min_D_smg
+        double min_cs2_smg
+        double a_min_M2_smg
+        double a_min_ct2_smg
+        double a_min_D_smg
+        double a_min_cs2_smg
+        double min_bra_smg
+        double max_bra_smg
+        int skip_stability_tests_smg
+        double a_min_stability_test_smg
+        int field_evolution_smg
+        int M2_evolution_smg
+        int rho_evolution_smg
+        double * parameters_smg
+        int parameters_size_smg
+        int tuning_index_smg
+        double tuning_dxdy_guess_smg
+        double * parameters_2_smg
+        int parameters_2_size_smg
+        int M2_tuning_smg
+        int tuning_index_2_smg
+        double M2_today_smg
+        short output_background_smg
         double age
         double conformal_age
         double K
@@ -414,6 +512,126 @@ cdef extern from 'class.h':
         int index_bg_rho_scf
         int index_bg_p_scf
         int index_bg_p_prime_scf
+        int index_bg_phi_smg
+        int index_bg_phi_prime_smg
+        int index_bg_phi_prime_prime_smg
+        int index_bg_rho_smg
+        int index_bg_p_smg
+        int index_bg_rho_prime_smg
+        int index_bg_current_smg
+        int index_bg_shift_smg
+        int index_bg_M2_smg
+        int index_bg_delta_M2_smg
+        int index_bg_kineticity_over_phiphi_smg
+        int index_bg_braiding_over_phi_smg
+        int index_bg_beyond_horndeski_over_phi_smg
+        int index_bg_braiding_over_phi_prime_smg
+        int index_bg_beyond_horndeski_over_phi_prime_smg
+        int index_bg_kineticity_smg
+        int index_bg_braiding_smg
+        int index_bg_tensor_excess_smg
+        int index_bg_M2_running_smg
+        int index_bg_beyond_horndeski_smg
+        int index_bg_kineticity_prime_smg
+        int index_bg_braiding_prime_smg
+        int index_bg_M2_running_prime_smg
+        int index_bg_tensor_excess_prime_smg
+        int index_bg_beyond_horndeski_prime_smg
+        int index_bg_cs2_smg
+        int index_bg_E0_smg
+        int index_bg_E1_smg
+        int index_bg_E2_smg
+        int index_bg_E3_smg
+        int index_bg_P0_smg
+        int index_bg_P1_smg
+        int index_bg_P2_smg
+        int index_bg_R0_smg
+        int index_bg_R1_smg
+        int index_bg_R2_smg
+        int index_bg_A0_smg
+        int index_bg_A1_smg
+        int index_bg_A2_smg
+        int index_bg_A3_smg
+        int index_bg_A4_smg
+        int index_bg_A5_smg
+        int index_bg_A6_smg
+        int index_bg_A7_smg
+        int index_bg_A8_smg
+        int index_bg_A9_smg
+        int index_bg_A10_smg
+        int index_bg_A11_smg
+        int index_bg_A12_smg
+        int index_bg_A13_smg
+        int index_bg_A14_smg
+        int index_bg_A15_smg
+        int index_bg_A16_smg
+        int index_bg_A9_prime_smg
+        int index_bg_A10_prime_smg
+        int index_bg_A12_prime_smg
+        int index_bg_A13_prime_smg
+        int index_bg_B0_smg
+        int index_bg_B1_smg
+        int index_bg_B2_smg
+        int index_bg_B3_smg
+        int index_bg_B4_smg
+        int index_bg_B5_smg
+        int index_bg_B6_smg
+        int index_bg_B7_smg
+        int index_bg_B8_smg
+        int index_bg_B9_smg
+        int index_bg_B10_smg
+        int index_bg_B11_smg
+        int index_bg_B12_smg
+        int index_bg_C0_smg
+        int index_bg_C1_smg
+        int index_bg_C2_smg
+        int index_bg_C3_smg
+        int index_bg_C4_smg
+        int index_bg_C5_smg
+        int index_bg_C6_smg
+        int index_bg_C7_smg
+        int index_bg_C8_smg
+        int index_bg_C9_smg
+        int index_bg_C10_smg
+        int index_bg_C11_smg
+        int index_bg_C12_smg
+        int index_bg_C13_smg
+        int index_bg_C14_smg
+        int index_bg_C15_smg
+        int index_bg_C16_smg
+        int index_bg_C9_prime_smg
+        int index_bg_C10_prime_smg
+        int index_bg_C12_prime_smg
+        int index_bg_C13_prime_smg
+        int index_bg_kinetic_D_smg
+        int index_bg_kinetic_D_prime_smg
+        int index_bg_kinetic_D_over_phiphi_smg
+        int index_bg_kinetic_D_over_phiphi_prime_smg
+        int index_bg_lambda_1_smg
+        int index_bg_lambda_2_smg
+        int index_bg_lambda_3_smg
+        int index_bg_lambda_4_smg
+        int index_bg_lambda_5_smg
+        int index_bg_lambda_6_smg
+        int index_bg_lambda_7_smg
+        int index_bg_lambda_8_smg
+        int index_bg_lambda_9_smg
+        int index_bg_lambda_10_smg
+        int index_bg_lambda_11_smg
+        int index_bg_lambda_2_prime_smg
+        int index_bg_lambda_8_prime_smg
+        int index_bg_lambda_9_prime_smg
+        int index_bg_lambda_11_prime_smg
+        int index_bg_cs2num_smg
+        int index_bg_cs2num_prime_smg
+        int index_bg_rho_tot_wo_smg
+        int index_bg_p_tot_wo_smg
+        int index_bg_H_prime_prime
+        int index_bg_p_tot_wo_prime_smg
+        int index_bg_p_prime_smg
+        int index_bg_w_smg
+        int index_bg_G_eff_smg
+        int index_bg_slip_eff_smg
         int index_bg_rho_ncdm1
         int index_bg_p_ncdm1
         int index_bg_pseudo_p_ncdm1
@@ -421,6 +639,7 @@ cdef extern from 'class.h':
         int index_bg_p_tot
         int index_bg_p_tot_prime
         int index_bg_Omega_r
+        int index_bg_Omega_de
         int index_bg_rho_crit
         int index_bg_Omega_m
         int index_bg_conf_distance
@@ -448,6 +667,11 @@ cdef extern from 'class.h':
         int index_bi_rho_fld
         int index_bi_phi_scf
         int index_bi_phi_prime_scf
+        int index_bi_logH
+        int index_bi_phi_smg
+        int index_bi_phi_prime_smg
+        int index_bi_delta_M2_smg
+        int index_bi_rho_smg
         int index_bi_time
         int index_bi_rs
         int index_bi_tau
@@ -465,6 +689,7 @@ cdef extern from 'class.h':
         short has_fld
         short has_ur
         short has_idr
+        short has_smg
         short has_curvature
         short has_varconst
         int * ncdm_quadrature_strategy
@@ -639,6 +864,7 @@ cdef extern from 'class.h':
         short has_cl_lensing_potential
         short has_cl_number_count
         short has_pk_matter
+        short has_pk_weyl
         short has_density_transfers
         short has_velocity_transfers
         short has_metricpotential_transfers
@@ -735,6 +961,8 @@ cdef extern from 'class.h':
         short has_source_eta_prime
         short has_source_H_T_Nb_prime
         short has_source_k2gamma_Nb
+        short has_source_x_smg
+        short has_source_x_prime_smg
         short has_source_vector_theta_g
         short has_source_vector_theta_b
         short has_source_vector_theta_ur
@@ -783,6 +1011,8 @@ cdef extern from 'class.h':
         int index_tp_eta_prime
         int index_tp_H_T_Nb_prime
         int index_tp_k2gamma_Nb
+        int index_tp_x_smg
+        int index_tp_x_prime_smg
         int index_tp_vector_theta_g
         int index_tp_vector_theta_b
         int index_tp_vector_theta_ur
@@ -829,6 +1059,11 @@ cdef extern from 'class.h':
         short perturbations_verbose
         ErrorMsg error_message
         short is_allocated
+        int method_qs_smg
+        short initial_approx_qs_smg
+        int pert_initial_conditions_smg
+        short use_pert_var_deltaphi_smg
+        short get_h_from_trace
 
     # struct's from the primordial module
     cdef struct primordial:
@@ -974,6 +1209,7 @@ cdef extern from 'class.h':
         int index_pk_cluster
         int pk_size
         short has_pk_matter
+        short has_pk_weyl
         int k_size
         int k_size_pk
         double * k
@@ -1518,6 +1754,20 @@ cdef extern from 'class.h':
         int sd_x_size
         double tol_sd_detector
         char sd_external_path[256]
+        double tol_einstein00_reldev
+        double einstein00_friction
+        double a_ini_test_qs_smg
+        int n_min_qs_smg
+        int n_max_qs_smg
+        double z_fd_qs_smg
+        double trigger_mass_qs_smg
+        double trigger_rad_qs_smg
+        double eps_s_qs_smg
+        double min_a_pert_smg
+        double pert_ic_tolerance_smg
+        double pert_ic_ini_z_ref_smg
+        double pert_ic_regulator_smg
+        double pert_qs_ic_tolerance_test_smg
         double smallest_allowed_variation
         char base_path[1000]
         ErrorMsg error_message
@@ -1565,6 +1815,7 @@ cdef extern from 'class.h':
     int fourier_pk_at_z ( void * pba, void *pfo, int mode, int pk_output, double z, int index_pk, double * out_pk, double * out_pk_ic )
     int fourier_pks_at_z ( void * pba, void *pfo, int mode, int pk_output, double z, double * out_pk, double * out_pk_ic, double * out_pk_cb, double * out_pk_cb_ic )
     int fourier_pk_at_k_and_z ( void * pba, void * ppm, void *pfo, int pk_output, double k, double z, int index_pk, double * out_pk, double * out_pk_ic )
+    int fourier_pk_weyl_at_k_and_z ( void * pba, void * ppm, void * pfo, int pk_output, double k, double z, double * out_pk, double * out_pk_ic )
     int fourier_pks_at_k_and_z ( void * pba, void * ppm, void *pfo, int pk_output, double k, double z, double * out_pk, double * out_pk_ic, double * out_pk_cb, double * out_pk_cb_ic )
     int fourier_pks_at_kvec_and_zvec ( void * pba, void * pfo, int pk_output, double * kvec, int kvec_size, double * zvec, int zvec_size, double * out_pk, double * out_pk_cb )
     int fourier_sigmas_at_z ( void * ppr, void * pba, void * pfo, double R, double z, int index_pk, int sigma_output, double * result )
@@ -1598,3 +1849,7 @@ cdef extern from 'class.h':
 
     # external functions from the common module
 
+    int perturbations_qs_functions_at_tau_and_k_qs_smg(
+        precision *ppr, background *pba, perturbations *ppt, double k, double tau,
+        double *mass2, double *mass2_p, double *rad2, double *friction,
+        double *slope, short *approx)

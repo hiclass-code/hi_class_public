@@ -1,8 +1,8 @@
 """
-Define the part of the module 'classy' called 'classy_auto',
+Define the part of the module 'hiclassy' called 'hiclassy_auto',
 which is a semi-automatic-generated Cython wrapper of the CLASS C code.
-The module 'classy' inherits from its properties and
-completes them with the end-user functions defined manually in classy.py
+The module 'hiclassy' inherits from its properties and
+completes them with the end-user functions defined manually in hiclassy.py
 Main Author: Fynn Janssen, July 2025
 Helping authors: JL, November 2026, Thomas Tram, December 2026, Nils Schöneberg, December 2026
 """
@@ -12,31 +12,31 @@ Helping authors: JL, November 2026, Thomas Tram, December 2026, Nils Schöneberg
 ##############################################################
 # This file is re-generated at each build 'pip install .',   #
 # when setup.py calls generate_new_wrapper(), which executes #
-# python/classy_auto_gen/generator/generate_main.py,         #
+# python/hiclassy_auto_gen/generator/generate_main.py,       #
 # which executes                                             #
-# python python/classy_auto_gen/generator/generate_pyx.py.   #
+# python python/hiclassy_auto_gen/generator/generate_pyx.py. #
 # If you made changes in CLASS, they will automatically      #
 # be applied to this file in the next build.                 #
 #                                                            #
-# To change/add functionalities in 'classy', you simply      #
-# need to edit python/classy/classy.py                       #
+# To change/add functionalities in 'hiclassy', you simply    #
+# need to edit python/hiclassy/hiclassy.py                   #
 #                                                            #
-# (For advanced structural changes in 'classy_auto', you     #
+# (For advanced structural changes in 'hiclassy_auto', you   #
 # would need to edit some files in                           #
-# python/classy_auto_gen/generator/)                         #
+# python/hiclassy_auto_gen/generator/)                       #
 #                                                            #
 # More details in: https://class-code.readthedocs.io         #
 ##############################################################
 
 ##############################################################
-# classy_auto.pyx starts with the part of the                #
+# hiclassy_auto.pyx starts with the part of the                #
 # semi-automatic-generated python wrapper                    #
 # that is NOT automatically generated.                       #
 #                                                            #
 # The technical functions and properties defined             #
 # below are defined manually in                              #
-# python/classy_auto_gen/generator/classy_basics.pyx         #
-# and copied at the beginning of classy_auto.pxd             #
+# python/hiclassy_auto_gen/generator/hiclassy_basics.pyx         #
+# and copied at the beginning of hiclassy_auto.pyx             #
 ##############################################################
 
 from math import exp,log
@@ -50,11 +50,11 @@ import cython
 cimport cython
 from scipy.interpolate import CubicSpline, UnivariateSpline, interp1d
 
-# ----------- import cclassy from pxd -----------
+# ----------- import chiclassy from pxd -----------
 # An absolute cimport, found through the include_dirs of the extension in setup.py: a
-# relative one would look for <package>/cclassy_auto.pxd, which fails when the package is
+# relative one would look for <package>/chiclassy_auto.pxd, which fails when the package is
 # renamed (as the CI does to build the reference classyref)
-from cclassy_auto cimport *
+from chiclassy_auto cimport *
 
 
 
@@ -74,12 +74,12 @@ def viewdictitems(d):
         return d.viewitems()
 
 
-__version__ = _VERSION_.decode("utf-8")
+__version__ = _HI_CLASS_VERSION_.decode("utf-8").removeprefix("v")
 
 # Physical constants of CLASS (include/common.h), for the plain-python part of the wrapper
 PHYSICAL_CONSTANTS = {"_c_": _c_, "_G_": _G_, "_Mpc_over_m_": _Mpc_over_m_, "_eV_": _eV_}
 
-# A little utility function to ensure backwards compatibility. This allows classy to define properties that you can also call at the same time
+# A little utility function to ensure backwards compatibility. This allows hiclassy to define properties that you can also call at the same time
 class CallableFloat(float):
   def __call__(self):
     return self
@@ -87,7 +87,7 @@ class CallableFloat(float):
 # Implement a specific Exception (this might not be optimally designed, nor
 # even acceptable for python standards. It, however, does the job).
 # The idea is to raise either an AttributeError if the problem happened while
-# reading the parameters (in the normal Class, this would just return a line in
+# reading the parameters (in the normal HiClass, this would just return a line in
 # the unused_parameters file), or a NameError in other cases. This allows
 # MontePython to handle things differently.
 class CosmoError(Exception):
@@ -95,14 +95,14 @@ class CosmoError(Exception):
         self.message = message.decode() if isinstance(message,bytes) else message
 
     def __str__(self):
-        return '\n\nError in Class: ' + self.message
+        return '\n\nError in HiClass: ' + self.message
 
 
 class CosmoSevereError(CosmoError):
     """
-    Raised when Class failed to understand one or more input parameters.
+    Raised when HiClass failed to understand one or more input parameters.
 
-    This case would not raise any problem in Class default behaviour. However,
+    This case would not raise any problem in HiClass default behaviour. However,
     for parameter extraction, one has to be sure that all input parameters were
     understood, otherwise the wrong cosmological model would be selected.
     """
@@ -111,7 +111,7 @@ class CosmoSevereError(CosmoError):
 
 class CosmoComputationError(CosmoError):
     """
-    Raised when Class could not compute the cosmology at this point.
+    Raised when HiClass could not compute the cosmology at this point.
 
     This will be caught by the parameter extraction code to give an extremely
     unlikely value to this point
@@ -120,7 +120,7 @@ class CosmoComputationError(CosmoError):
 
 
 # Forward declarations of the classes that mirror the structures of the C modules
-# (fully defined in the classy_structures.pyx part of classy_auto.pyx)
+# (fully defined in the hiclassy_structures.pyx part of hiclassy_auto.pyx)
 cdef class Ba
 cdef class Th
 cdef class Pt
@@ -134,13 +134,13 @@ cdef class Op
 cdef class Pr
 
 
-cdef class Class_auto:
+cdef class HiClass_auto:
     """
-    Class wrapping, creates the glue between C and python
+    HiClass wrapping, creates the glue between C and python
 
-    The actual Class wrapping, the only class we will call from MontePython
+    The actual HiClass wrapping, the only class we will call from MontePython
     (indeed the only one we will import, with the command:
-    from classy import Class
+    from hiclassy import HiClass
 
     """
     # A single real C-structure in this class
@@ -162,13 +162,13 @@ cdef class Class_auto:
     cdef readonly Op op
     cdef readonly Pr pr
 
-    cdef int computed # Flag to see if classy has already computed with the given pars
-    cdef int allocated # Flag to see if classy structs are allocated already
+    cdef int computed # Flag to see if hiclassy has already computed with the given pars
+    cdef int allocated # Flag to see if hiclassy structs are allocated already
     cdef object _pars # Dictionary of the parameters
     cdef object ncp   # Keeps track of the structures initialized, in view of cleaning.
 
-    # Absolute path to the installed 'classy' package directory (see __cinit__), used as
-    # CLASS's base_path so that the data files located in classy/external/ (bbn,
+    # Absolute path to the installed 'hiclassy' package directory (see __cinit__), used as
+    # CLASS's base_path so that the data files located in hiclassy/external/ (bbn,
     # distortions, heating, HyRec2020 ...) are found regardless of where the
     # package was installed, instead of relying on the path compiled in at build time.
     cdef char path_to_this[1000]
@@ -276,7 +276,7 @@ cdef class Class_auto:
         self._set_out_of_date(True)
 
     # Create an equivalent of the parameter file. Non specified values will be
-    # taken at their default (in Class)
+    # taken at their default (in HiClass)
     def _fillparfile(self):
         cdef char* dumc
 
@@ -285,7 +285,7 @@ cdef class Class_auto:
             free(self.struct_fc.value)
             free(self.struct_fc.read)
 
-        # If the data located in classy/external/ was found (see __cinit__) and the
+        # If the data located in hiclassy/external/ was found (see __cinit__) and the
         # user did not already set their own base_path, append one more parameter,
         # base_path = path_to_this, so CLASS looks for sBBN, HyRec, heating, distortions
         # data next to the installed package instead of at the path compiled in at
@@ -400,7 +400,7 @@ cdef class Class_auto:
         compute(level=["distortions"])
 
         Main function, execute all the _init methods for all desired modules.
-        This is called in MontePython, and this ensures that the Class instance
+        This is called in MontePython, and this ensures that the HiClass instance
         of this class contains all the relevant quantities. Then, one can deduce
         Pk, Cl, etc...
 
@@ -425,7 +425,7 @@ cdef class Class_auto:
         # If it is the case, simply stop the execution of the function.
         # self.ncp holds every module up to the last one computed, so this needs
         # no call to _check_task_dependency, which costs more than the rest of
-        # this check: the methods in classy.py call compute() each time.
+        # this check: the methods in hiclassy.py call compute() each time.
         if self.computed and self.ncp.issuperset([level] if isinstance(level, str) else level):
             return
 
@@ -476,7 +476,7 @@ cdef class Class_auto:
                     problematic_parameters.append(self.struct_fc.name[i].decode())
             if problem_flag:
                 raise CosmoSevereError(
-                    "Class did not read input parameter(s): %s\n" % ', '.join(
+                    "HiClass did not read input parameter(s): %s\n" % ', '.join(
                     problematic_parameters))
 
         # The following list of computation is straightforward. If the "_init"
@@ -551,16 +551,35 @@ cdef class Class_auto:
         # following functions are only to output the desired numbers
         return
 
+    def get_qs_functions_at_k_and_z_qs_smg(self, double k, double z):
+        """Return the five SMG quasi-static diagnostics at k (1/Mpc) and redshift z.
 
+        The tuple contains mass2_qs, mass2_qs_p, rad2_qs, friction_qs and
+        slope_qs in the order used by the manual wrapper.
+        """
+        cdef double tau, mass2, mass2_p, rad2, friction, slope
+        cdef short approx
+
+        if not np.isfinite(k) or k <= 0 or not np.isfinite(z):
+            raise CosmoSevereError("QS diagnostics require finite k > 0 and finite z.")
+        self.compute(["perturbations"])
+        if not self.ba.has_smg:
+            raise CosmoSevereError("QS diagnostics require an active SMG model.")
+        tau = self.ba.background_tau_of_z(z)
+        if perturbations_qs_functions_at_tau_and_k_qs_smg(
+                self.pr.struct_ptr(), self.ba.struct_ptr(), self.pt.struct_ptr(),
+                k, tau, &mass2, &mass2_p, &rad2, &friction, &slope, &approx) == _FAILURE_:
+            raise CosmoSevereError(self.pt.error_message)
+        return mass2, mass2_p, rad2, friction, slope
 ##############################################################
 #     AUTOMATICALLY GENERATED FILE! NEVER EDIT MANUALLY!     #
 ##############################################################
-# classy_auto.pyx ends with the classes matching each        #
+# hiclassy_auto.pyx ends with the classes matching each      #
 # C-module's structure (Ba, Th, Pt, ...), exposing the       #
 # enums, variables and arrays of each struct, as well as     #
 # the C-module's external functions wrapped with cython.     #
 # Generated automatically by parsing the C code with         #
-# python/classy_auto_gen/generator/generate_structures.py    #
+# python/hiclassy_auto_gen/generator/generate_structures.py  #
 ##############################################################
 
 # -------------------------- background structure --------------------------
@@ -611,6 +630,75 @@ cdef class Ba:
     @property
     def EDE(self):
         return EDE
+
+    @property
+    def propto_omega(self):
+        return propto_omega
+    @property
+    def propto_omega_bh(self):
+        return propto_omega_bh
+    @property
+    def propto_scale(self):
+        return propto_scale
+    @property
+    def constant_alphas(self):
+        return constant_alphas
+    @property
+    def eft_alphas_power_law(self):
+        return eft_alphas_power_law
+    @property
+    def eft_gammas_power_law(self):
+        return eft_gammas_power_law
+    @property
+    def eft_gammas_exponential(self):
+        return eft_gammas_exponential
+    @property
+    def galileon(self):
+        return galileon
+    @property
+    def glpv_galileon(self):
+        return glpv_galileon
+    @property
+    def nkgb(self):
+        return nkgb
+    @property
+    def brans_dicke(self):
+        return brans_dicke
+    @property
+    def quintessence_monomial(self):
+        return quintessence_monomial
+    @property
+    def quintessence_tracker(self):
+        return quintessence_tracker
+    @property
+    def alpha_attractor_canonical(self):
+        return alpha_attractor_canonical
+    @property
+    def cccg_exp(self):
+        return cccg_exp
+
+    @property
+    def unspecified(self):
+        return unspecified
+    @property
+    def cccg_exp_normal(self):
+        return cccg_exp_normal
+    @property
+    def cccg_exp_canonical(self):
+        return cccg_exp_canonical
+
+    @property
+    def lcdm(self):
+        return lcdm
+    @property
+    def wowa(self):
+        return wowa
+    @property
+    def wowa_w(self):
+        return wowa_w
+    @property
+    def wede(self):
+        return wede
 
     @property
     def varconst_none(self):
@@ -747,6 +835,138 @@ cdef class Ba:
     def varconst_transition_redshift(self):
         return self._internal_struct.varconst_transition_redshift
     @property
+    def hubble_friction(self):
+        return self._internal_struct.hubble_friction
+    @property
+    def hubble_evolution(self):
+        return self._internal_struct.hubble_evolution
+    @property
+    def wede_Omega_e_regularizer_smg(self):
+        return self._internal_struct.wede_Omega_e_regularizer_smg
+    @property
+    def gravity_model_smg(self):
+        return self._internal_struct.gravity_model_smg
+    @property
+    def gravity_submodel_smg(self):
+        return self._internal_struct.gravity_submodel_smg
+    @property
+    def expansion_model_smg(self):
+        return self._internal_struct.expansion_model_smg
+    @property
+    def initial_conditions_set_smg(self):
+        return self._internal_struct.initial_conditions_set_smg
+    @property
+    def parameters_tuned_smg(self):
+        return self._internal_struct.parameters_tuned_smg
+    @property
+    def is_quintessence_smg(self):
+        return self._internal_struct.is_quintessence_smg
+    @property
+    def Omega0_smg(self):
+        return self._internal_struct.Omega0_smg
+    @property
+    def Omega_smg_debug(self):
+        return self._internal_struct.Omega_smg_debug
+    @property
+    def attractor_ic_smg(self):
+        return self._internal_struct.attractor_ic_smg
+    @property
+    def xi_0_smg(self):
+        return self._internal_struct.xi_0_smg
+    @property
+    def phi_0_smg(self):
+        return self._internal_struct.phi_0_smg
+    @property
+    def M2_0_smg(self):
+        return self._internal_struct.M2_0_smg
+    @property
+    def cs2_safe_smg(self):
+        return self._internal_struct.cs2_safe_smg
+    @property
+    def D_safe_smg(self):
+        return self._internal_struct.D_safe_smg
+    @property
+    def ct2_safe_smg(self):
+        return self._internal_struct.ct2_safe_smg
+    @property
+    def M2_safe_smg(self):
+        return self._internal_struct.M2_safe_smg
+    @property
+    def kineticity_safe_smg(self):
+        return self._internal_struct.kineticity_safe_smg
+    @property
+    def quintessence_w_safe_smg(self):
+        return self._internal_struct.quintessence_w_safe_smg
+    @property
+    def min_M2_smg(self):
+        return self._internal_struct.min_M2_smg
+    @property
+    def min_ct2_smg(self):
+        return self._internal_struct.min_ct2_smg
+    @property
+    def min_D_smg(self):
+        return self._internal_struct.min_D_smg
+    @property
+    def min_cs2_smg(self):
+        return self._internal_struct.min_cs2_smg
+    @property
+    def a_min_M2_smg(self):
+        return self._internal_struct.a_min_M2_smg
+    @property
+    def a_min_ct2_smg(self):
+        return self._internal_struct.a_min_ct2_smg
+    @property
+    def a_min_D_smg(self):
+        return self._internal_struct.a_min_D_smg
+    @property
+    def a_min_cs2_smg(self):
+        return self._internal_struct.a_min_cs2_smg
+    @property
+    def min_bra_smg(self):
+        return self._internal_struct.min_bra_smg
+    @property
+    def max_bra_smg(self):
+        return self._internal_struct.max_bra_smg
+    @property
+    def skip_stability_tests_smg(self):
+        return self._internal_struct.skip_stability_tests_smg
+    @property
+    def a_min_stability_test_smg(self):
+        return self._internal_struct.a_min_stability_test_smg
+    @property
+    def field_evolution_smg(self):
+        return self._internal_struct.field_evolution_smg
+    @property
+    def M2_evolution_smg(self):
+        return self._internal_struct.M2_evolution_smg
+    @property
+    def rho_evolution_smg(self):
+        return self._internal_struct.rho_evolution_smg
+    @property
+    def parameters_size_smg(self):
+        return self._internal_struct.parameters_size_smg
+    @property
+    def tuning_index_smg(self):
+        return self._internal_struct.tuning_index_smg
+    @property
+    def tuning_dxdy_guess_smg(self):
+        return self._internal_struct.tuning_dxdy_guess_smg
+    @property
+    def parameters_2_size_smg(self):
+        return self._internal_struct.parameters_2_size_smg
+    @property
+    def M2_tuning_smg(self):
+        return self._internal_struct.M2_tuning_smg
+    @property
+    def tuning_index_2_smg(self):
+        return self._internal_struct.tuning_index_2_smg
+    @property
+    def M2_today_smg(self):
+        return self._internal_struct.M2_today_smg
+    @property
+    def output_background_smg(self):
+        return self._internal_struct.output_background_smg
+    @property
     def age(self):
         return self._internal_struct.age
     @property
@@ -858,6 +1078,366 @@ cdef class Ba:
     def index_bg_p_prime_scf(self):
         return self._internal_struct.index_bg_p_prime_scf
     @property
+    def index_bg_phi_smg(self):
+        return self._internal_struct.index_bg_phi_smg
+    @property
+    def index_bg_phi_prime_smg(self):
+        return self._internal_struct.index_bg_phi_prime_smg
+    @property
+    def index_bg_phi_prime_prime_smg(self):
+        return self._internal_struct.index_bg_phi_prime_prime_smg
+    @property
+    def index_bg_rho_smg(self):
+        return self._internal_struct.index_bg_rho_smg
+    @property
+    def index_bg_p_smg(self):
+        return self._internal_struct.index_bg_p_smg
+    @property
+    def index_bg_rho_prime_smg(self):
+        return self._internal_struct.index_bg_rho_prime_smg
+    @property
+    def index_bg_current_smg(self):
+        return self._internal_struct.index_bg_current_smg
+    @property
+    def index_bg_shift_smg(self):
+        return self._internal_struct.index_bg_shift_smg
+    @property
+    def index_bg_M2_smg(self):
+        return self._internal_struct.index_bg_M2_smg
+    @property
+    def index_bg_delta_M2_smg(self):
+        return self._internal_struct.index_bg_delta_M2_smg
+    @property
+    def index_bg_kineticity_over_phiphi_smg(self):
+        return self._internal_struct.index_bg_kineticity_over_phiphi_smg
+    @property
+    def index_bg_braiding_over_phi_smg(self):
+        return self._internal_struct.index_bg_braiding_over_phi_smg
+    @property
+    def index_bg_beyond_horndeski_over_phi_smg(self):
+        return self._internal_struct.index_bg_beyond_horndeski_over_phi_smg
+    @property
+    def index_bg_braiding_over_phi_prime_smg(self):
+        return self._internal_struct.index_bg_braiding_over_phi_prime_smg
+    @property
+    def index_bg_beyond_horndeski_over_phi_prime_smg(self):
+        return self._internal_struct.index_bg_beyond_horndeski_over_phi_prime_smg
+    @property
+    def index_bg_kineticity_smg(self):
+        return self._internal_struct.index_bg_kineticity_smg
+    @property
+    def index_bg_braiding_smg(self):
+        return self._internal_struct.index_bg_braiding_smg
+    @property
+    def index_bg_tensor_excess_smg(self):
+        return self._internal_struct.index_bg_tensor_excess_smg
+    @property
+    def index_bg_M2_running_smg(self):
+        return self._internal_struct.index_bg_M2_running_smg
+    @property
+    def index_bg_beyond_horndeski_smg(self):
+        return self._internal_struct.index_bg_beyond_horndeski_smg
+    @property
+    def index_bg_kineticity_prime_smg(self):
+        return self._internal_struct.index_bg_kineticity_prime_smg
+    @property
+    def index_bg_braiding_prime_smg(self):
+        return self._internal_struct.index_bg_braiding_prime_smg
+    @property
+    def index_bg_M2_running_prime_smg(self):
+        return self._internal_struct.index_bg_M2_running_prime_smg
+    @property
+    def index_bg_tensor_excess_prime_smg(self):
+        return self._internal_struct.index_bg_tensor_excess_prime_smg
+    @property
+    def index_bg_beyond_horndeski_prime_smg(self):
+        return self._internal_struct.index_bg_beyond_horndeski_prime_smg
+    @property
+    def index_bg_cs2_smg(self):
+        return self._internal_struct.index_bg_cs2_smg
+    @property
+    def index_bg_E0_smg(self):
+        return self._internal_struct.index_bg_E0_smg
+    @property
+    def index_bg_E1_smg(self):
+        return self._internal_struct.index_bg_E1_smg
+    @property
+    def index_bg_E2_smg(self):
+        return self._internal_struct.index_bg_E2_smg
+    @property
+    def index_bg_E3_smg(self):
+        return self._internal_struct.index_bg_E3_smg
+    @property
+    def index_bg_P0_smg(self):
+        return self._internal_struct.index_bg_P0_smg
+    @property
+    def index_bg_P1_smg(self):
+        return self._internal_struct.index_bg_P1_smg
+    @property
+    def index_bg_P2_smg(self):
+        return self._internal_struct.index_bg_P2_smg
+    @property
+    def index_bg_R0_smg(self):
+        return self._internal_struct.index_bg_R0_smg
+    @property
+    def index_bg_R1_smg(self):
+        return self._internal_struct.index_bg_R1_smg
+    @property
+    def index_bg_R2_smg(self):
+        return self._internal_struct.index_bg_R2_smg
+    @property
+    def index_bg_A0_smg(self):
+        return self._internal_struct.index_bg_A0_smg
+    @property
+    def index_bg_A1_smg(self):
+        return self._internal_struct.index_bg_A1_smg
+    @property
+    def index_bg_A2_smg(self):
+        return self._internal_struct.index_bg_A2_smg
+    @property
+    def index_bg_A3_smg(self):
+        return self._internal_struct.index_bg_A3_smg
+    @property
+    def index_bg_A4_smg(self):
+        return self._internal_struct.index_bg_A4_smg
+    @property
+    def index_bg_A5_smg(self):
+        return self._internal_struct.index_bg_A5_smg
+    @property
+    def index_bg_A6_smg(self):
+        return self._internal_struct.index_bg_A6_smg
+    @property
+    def index_bg_A7_smg(self):
+        return self._internal_struct.index_bg_A7_smg
+    @property
+    def index_bg_A8_smg(self):
+        return self._internal_struct.index_bg_A8_smg
+    @property
+    def index_bg_A9_smg(self):
+        return self._internal_struct.index_bg_A9_smg
+    @property
+    def index_bg_A10_smg(self):
+        return self._internal_struct.index_bg_A10_smg
+    @property
+    def index_bg_A11_smg(self):
+        return self._internal_struct.index_bg_A11_smg
+    @property
+    def index_bg_A12_smg(self):
+        return self._internal_struct.index_bg_A12_smg
+    @property
+    def index_bg_A13_smg(self):
+        return self._internal_struct.index_bg_A13_smg
+    @property
+    def index_bg_A14_smg(self):
+        return self._internal_struct.index_bg_A14_smg
+    @property
+    def index_bg_A15_smg(self):
+        return self._internal_struct.index_bg_A15_smg
+    @property
+    def index_bg_A16_smg(self):
+        return self._internal_struct.index_bg_A16_smg
+    @property
+    def index_bg_A9_prime_smg(self):
+        return self._internal_struct.index_bg_A9_prime_smg
+    @property
+    def index_bg_A10_prime_smg(self):
+        return self._internal_struct.index_bg_A10_prime_smg
+    @property
+    def index_bg_A12_prime_smg(self):
+        return self._internal_struct.index_bg_A12_prime_smg
+    @property
+    def index_bg_A13_prime_smg(self):
+        return self._internal_struct.index_bg_A13_prime_smg
+    @property
+    def index_bg_B0_smg(self):
+        return self._internal_struct.index_bg_B0_smg
+    @property
+    def index_bg_B1_smg(self):
+        return self._internal_struct.index_bg_B1_smg
+    @property
+    def index_bg_B2_smg(self):
+        return self._internal_struct.index_bg_B2_smg
+    @property
+    def index_bg_B3_smg(self):
+        return self._internal_struct.index_bg_B3_smg
+    @property
+    def index_bg_B4_smg(self):
+        return self._internal_struct.index_bg_B4_smg
+    @property
+    def index_bg_B5_smg(self):
+        return self._internal_struct.index_bg_B5_smg
+    @property
+    def index_bg_B6_smg(self):
+        return self._internal_struct.index_bg_B6_smg
+    @property
+    def index_bg_B7_smg(self):
+        return self._internal_struct.index_bg_B7_smg
+    @property
+    def index_bg_B8_smg(self):
+        return self._internal_struct.index_bg_B8_smg
+    @property
+    def index_bg_B9_smg(self):
+        return self._internal_struct.index_bg_B9_smg
+    @property
+    def index_bg_B10_smg(self):
+        return self._internal_struct.index_bg_B10_smg
+    @property
+    def index_bg_B11_smg(self):
+        return self._internal_struct.index_bg_B11_smg
+    @property
+    def index_bg_B12_smg(self):
+        return self._internal_struct.index_bg_B12_smg
+    @property
+    def index_bg_C0_smg(self):
+        return self._internal_struct.index_bg_C0_smg
+    @property
+    def index_bg_C1_smg(self):
+        return self._internal_struct.index_bg_C1_smg
+    @property
+    def index_bg_C2_smg(self):
+        return self._internal_struct.index_bg_C2_smg
+    @property
+    def index_bg_C3_smg(self):
+        return self._internal_struct.index_bg_C3_smg
+    @property
+    def index_bg_C4_smg(self):
+        return self._internal_struct.index_bg_C4_smg
+    @property
+    def index_bg_C5_smg(self):
+        return self._internal_struct.index_bg_C5_smg
+    @property
+    def index_bg_C6_smg(self):
+        return self._internal_struct.index_bg_C6_smg
+    @property
+    def index_bg_C7_smg(self):
+        return self._internal_struct.index_bg_C7_smg
+    @property
+    def index_bg_C8_smg(self):
+        return self._internal_struct.index_bg_C8_smg
+    @property
+    def index_bg_C9_smg(self):
+        return self._internal_struct.index_bg_C9_smg
+    @property
+    def index_bg_C10_smg(self):
+        return self._internal_struct.index_bg_C10_smg
+    @property
+    def index_bg_C11_smg(self):
+        return self._internal_struct.index_bg_C11_smg
+    @property
+    def index_bg_C12_smg(self):
+        return self._internal_struct.index_bg_C12_smg
+    @property
+    def index_bg_C13_smg(self):
+        return self._internal_struct.index_bg_C13_smg
+    @property
+    def index_bg_C14_smg(self):
+        return self._internal_struct.index_bg_C14_smg
+    @property
+    def index_bg_C15_smg(self):
+        return self._internal_struct.index_bg_C15_smg
+    @property
+    def index_bg_C16_smg(self):
+        return self._internal_struct.index_bg_C16_smg
+    @property
+    def index_bg_C9_prime_smg(self):
+        return self._internal_struct.index_bg_C9_prime_smg
+    @property
+    def index_bg_C10_prime_smg(self):
+        return self._internal_struct.index_bg_C10_prime_smg
+    @property
+    def index_bg_C12_prime_smg(self):
+        return self._internal_struct.index_bg_C12_prime_smg
+    @property
+    def index_bg_C13_prime_smg(self):
+        return self._internal_struct.index_bg_C13_prime_smg
+    @property
+    def index_bg_kinetic_D_smg(self):
+        return self._internal_struct.index_bg_kinetic_D_smg
+    @property
+    def index_bg_kinetic_D_prime_smg(self):
+        return self._internal_struct.index_bg_kinetic_D_prime_smg
+    @property
+    def index_bg_kinetic_D_over_phiphi_smg(self):
+        return self._internal_struct.index_bg_kinetic_D_over_phiphi_smg
+    @property
+    def index_bg_kinetic_D_over_phiphi_prime_smg(self):
+        return self._internal_struct.index_bg_kinetic_D_over_phiphi_prime_smg
+    @property
+    def index_bg_lambda_1_smg(self):
+        return self._internal_struct.index_bg_lambda_1_smg
+    @property
+    def index_bg_lambda_2_smg(self):
+        return self._internal_struct.index_bg_lambda_2_smg
+    @property
+    def index_bg_lambda_3_smg(self):
+        return self._internal_struct.index_bg_lambda_3_smg
+    @property
+    def index_bg_lambda_4_smg(self):
+        return self._internal_struct.index_bg_lambda_4_smg
+    @property
+    def index_bg_lambda_5_smg(self):
+        return self._internal_struct.index_bg_lambda_5_smg
+    @property
+    def index_bg_lambda_6_smg(self):
+        return self._internal_struct.index_bg_lambda_6_smg
+    @property
+    def index_bg_lambda_7_smg(self):
+        return self._internal_struct.index_bg_lambda_7_smg
+    @property
+    def index_bg_lambda_8_smg(self):
+        return self._internal_struct.index_bg_lambda_8_smg
+    @property
+    def index_bg_lambda_9_smg(self):
+        return self._internal_struct.index_bg_lambda_9_smg
+    @property
+    def index_bg_lambda_10_smg(self):
+        return self._internal_struct.index_bg_lambda_10_smg
+    @property
+    def index_bg_lambda_11_smg(self):
+        return self._internal_struct.index_bg_lambda_11_smg
+    @property
+    def index_bg_lambda_2_prime_smg(self):
+        return self._internal_struct.index_bg_lambda_2_prime_smg
+    @property
+    def index_bg_lambda_8_prime_smg(self):
+        return self._internal_struct.index_bg_lambda_8_prime_smg
+    @property
+    def index_bg_lambda_9_prime_smg(self):
+        return self._internal_struct.index_bg_lambda_9_prime_smg
+    @property
+    def index_bg_lambda_11_prime_smg(self):
+        return self._internal_struct.index_bg_lambda_11_prime_smg
+    @property
+    def index_bg_cs2num_smg(self):
+        return self._internal_struct.index_bg_cs2num_smg
+    @property
+    def index_bg_cs2num_prime_smg(self):
+        return self._internal_struct.index_bg_cs2num_prime_smg
+    @property
+    def index_bg_rho_tot_wo_smg(self):
+        return self._internal_struct.index_bg_rho_tot_wo_smg
+    @property
+    def index_bg_p_tot_wo_smg(self):
+        return self._internal_struct.index_bg_p_tot_wo_smg
+    @property
+    def index_bg_H_prime_prime(self):
+        return self._internal_struct.index_bg_H_prime_prime
+    @property
+    def index_bg_p_tot_wo_prime_smg(self):
+        return self._internal_struct.index_bg_p_tot_wo_prime_smg
+    @property
+    def index_bg_p_prime_smg(self):
+        return self._internal_struct.index_bg_p_prime_smg
+    @property
+    def index_bg_w_smg(self):
+        return self._internal_struct.index_bg_w_smg
+    @property
+    def index_bg_G_eff_smg(self):
+        return self._internal_struct.index_bg_G_eff_smg
+    @property
+    def index_bg_slip_eff_smg(self):
+        return self._internal_struct.index_bg_slip_eff_smg
+    @property
     def index_bg_rho_ncdm1(self):
         return self._internal_struct.index_bg_rho_ncdm1
     @property
@@ -878,6 +1458,9 @@ cdef class Ba:
     @property
     def index_bg_Omega_r(self):
         return self._internal_struct.index_bg_Omega_r
+    @property
+    def index_bg_Omega_de(self):
+        return self._internal_struct.index_bg_Omega_de
     @property
     def index_bg_rho_crit(self):
         return self._internal_struct.index_bg_rho_crit
@@ -939,6 +1522,21 @@ cdef class Ba:
     def index_bi_phi_prime_scf(self):
         return self._internal_struct.index_bi_phi_prime_scf
     @property
+    def index_bi_logH(self):
+        return self._internal_struct.index_bi_logH
+    @property
+    def index_bi_phi_smg(self):
+        return self._internal_struct.index_bi_phi_smg
+    @property
+    def index_bi_phi_prime_smg(self):
+        return self._internal_struct.index_bi_phi_prime_smg
+    @property
+    def index_bi_delta_M2_smg(self):
+        return self._internal_struct.index_bi_delta_M2_smg
+    @property
+    def index_bi_rho_smg(self):
+        return self._internal_struct.index_bi_rho_smg
+    @property
     def index_bi_time(self):
         return self._internal_struct.index_bi_time
     @property
@@ -989,6 +1587,9 @@ cdef class Ba:
     @property
     def has_idr(self):
         return self._internal_struct.has_idr
+    @property
+    def has_smg(self):
+        return self._internal_struct.has_smg
     @property
     def has_curvature(self):
         return self._internal_struct.has_curvature
@@ -1704,6 +2305,28 @@ cdef class Pt:
         return ncdmfa_on
 
     @property
+    def qs_smg_fd_0(self):
+        return qs_smg_fd_0
+    @property
+    def qs_smg_qs_1(self):
+        return qs_smg_qs_1
+    @property
+    def qs_smg_fd_2(self):
+        return qs_smg_fd_2
+    @property
+    def qs_smg_qs_3(self):
+        return qs_smg_qs_3
+    @property
+    def qs_smg_fd_4(self):
+        return qs_smg_fd_4
+    @property
+    def qs_smg_qs_5(self):
+        return qs_smg_qs_5
+    @property
+    def qs_smg_fd_6(self):
+        return qs_smg_fd_6
+
+    @property
     def first_order_MB(self):
         return first_order_MB
     @property
@@ -1793,6 +2416,22 @@ cdef class Pt:
         return vm_exact
 
     @property
+    def automatic(self):
+        return automatic
+    @property
+    def fully_dynamic(self):
+        return fully_dynamic
+    @property
+    def quasi_static(self):
+        return quasi_static
+    @property
+    def fully_dynamic_debug(self):
+        return fully_dynamic_debug
+    @property
+    def quasi_static_debug(self):
+        return quasi_static_debug
+
+    @property
     def newtonian(self):
         return newtonian
     @property
@@ -1805,6 +2444,22 @@ cdef class Pt:
     @property
     def tam(self):
         return tam
+
+    @property
+    def single_clock(self):
+        return single_clock
+    @property
+    def zero(self):
+        return zero
+    @property
+    def kin_only(self):
+        return kin_only
+    @property
+    def gravitating_attr(self):
+        return gravitating_attr
+    @property
+    def ext_field_attr(self):
+        return ext_field_attr
 
     @property
     def gaussian(self):
@@ -1896,6 +2551,9 @@ cdef class Pt:
     @property
     def has_pk_matter(self):
         return self._internal_struct.has_pk_matter
+    @property
+    def has_pk_weyl(self):
+        return self._internal_struct.has_pk_weyl
     @property
     def has_density_transfers(self):
         return self._internal_struct.has_density_transfers
@@ -2176,6 +2834,12 @@ cdef class Pt:
     def has_source_k2gamma_Nb(self):
         return self._internal_struct.has_source_k2gamma_Nb
     @property
+    def has_source_x_smg(self):
+        return self._internal_struct.has_source_x_smg
+    @property
+    def has_source_x_prime_smg(self):
+        return self._internal_struct.has_source_x_prime_smg
+    @property
     def has_source_vector_theta_g(self):
         return self._internal_struct.has_source_vector_theta_g
     @property
@@ -2320,6 +2984,12 @@ cdef class Pt:
     def index_tp_k2gamma_Nb(self):
         return self._internal_struct.index_tp_k2gamma_Nb
     @property
+    def index_tp_x_smg(self):
+        return self._internal_struct.index_tp_x_smg
+    @property
+    def index_tp_x_prime_smg(self):
+        return self._internal_struct.index_tp_x_prime_smg
+    @property
     def index_tp_vector_theta_g(self):
         return self._internal_struct.index_tp_vector_theta_g
     @property
@@ -2388,6 +3058,21 @@ cdef class Pt:
     @property
     def is_allocated(self):
         return self._internal_struct.is_allocated
+    @property
+    def method_qs_smg(self):
+        return self._internal_struct.method_qs_smg
+    @property
+    def initial_approx_qs_smg(self):
+        return self._internal_struct.initial_approx_qs_smg
+    @property
+    def pert_initial_conditions_smg(self):
+        return self._internal_struct.pert_initial_conditions_smg
+    @property
+    def use_pert_var_deltaphi_smg(self):
+        return self._internal_struct.use_pert_var_deltaphi_smg
+    @property
+    def get_h_from_trace(self):
+        return self._internal_struct.get_h_from_trace
     @property
     def error_message(self):
         return self._internal_struct.error_message
@@ -3319,6 +4004,9 @@ cdef class Fo:
     def has_pk_matter(self):
         return self._internal_struct.has_pk_matter
     @property
+    def has_pk_weyl(self):
+        return self._internal_struct.has_pk_weyl
+    @property
     def k_size(self):
         return self._internal_struct.k_size
     @property
@@ -3416,6 +4104,18 @@ cdef class Fo:
         cdef np.ndarray[DTYPE_t, ndim=1, mode='c'] array_out_pk_ic = np.zeros((self._internal_struct.ic_ic_size), 'float64')
 
         if fourier_pk_at_k_and_z(self._ptr_to_ba, self._ptr_to_pm, &self._internal_struct, pk_output, k, z, index_pk, &out_pk, <double *> array_out_pk_ic.data)==_FAILURE_:
+            raise CosmoSevereError(self._internal_struct.error_message)
+
+        return out_pk, array_out_pk_ic
+
+
+    def fourier_pk_weyl_at_k_and_z(self, pk_outputs pk_output, double k, double z):
+        self._check()
+
+        cdef double out_pk
+        cdef np.ndarray[DTYPE_t, ndim=1, mode='c'] array_out_pk_ic = np.zeros((self._ptr_to_pm.ic_ic_size[self._pm_instance._ptr_to_pt.index_md_scalars] if self._internal_struct.has_pk_weyl and self._pm_instance._ptr_to_pt.has_scalars else 0), 'float64')
+
+        if fourier_pk_weyl_at_k_and_z(self._ptr_to_ba, self._ptr_to_pm, &self._internal_struct, pk_output, k, z, &out_pk, <double *> array_out_pk_ic.data)==_FAILURE_:
             raise CosmoSevereError(self._internal_struct.error_message)
 
         return out_pk, array_out_pk_ic
@@ -5126,6 +5826,48 @@ cdef class Pr:
     @property
     def sd_external_path(self):
         return self._internal_struct.sd_external_path
+    @property
+    def tol_einstein00_reldev(self):
+        return self._internal_struct.tol_einstein00_reldev
+    @property
+    def einstein00_friction(self):
+        return self._internal_struct.einstein00_friction
+    @property
+    def a_ini_test_qs_smg(self):
+        return self._internal_struct.a_ini_test_qs_smg
+    @property
+    def n_min_qs_smg(self):
+        return self._internal_struct.n_min_qs_smg
+    @property
+    def n_max_qs_smg(self):
+        return self._internal_struct.n_max_qs_smg
+    @property
+    def z_fd_qs_smg(self):
+        return self._internal_struct.z_fd_qs_smg
+    @property
+    def trigger_mass_qs_smg(self):
+        return self._internal_struct.trigger_mass_qs_smg
+    @property
+    def trigger_rad_qs_smg(self):
+        return self._internal_struct.trigger_rad_qs_smg
+    @property
+    def eps_s_qs_smg(self):
+        return self._internal_struct.eps_s_qs_smg
+    @property
+    def min_a_pert_smg(self):
+        return self._internal_struct.min_a_pert_smg
+    @property
+    def pert_ic_tolerance_smg(self):
+        return self._internal_struct.pert_ic_tolerance_smg
+    @property
+    def pert_ic_ini_z_ref_smg(self):
+        return self._internal_struct.pert_ic_ini_z_ref_smg
+    @property
+    def pert_ic_regulator_smg(self):
+        return self._internal_struct.pert_ic_regulator_smg
+    @property
+    def pert_qs_ic_tolerance_test_smg(self):
+        return self._internal_struct.pert_qs_ic_tolerance_test_smg
     @property
     def smallest_allowed_variation(self):
         return self._internal_struct.smallest_allowed_variation

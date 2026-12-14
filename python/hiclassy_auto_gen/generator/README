@@ -1,0 +1,7 @@
+From the repository root, run
+
+    python python/hiclassy_auto_gen/generator/generate_main.py
+
+The generator parses CLASS C headers and combines the generated structures
+with hiclassy_basics.pyx. It writes hiclassy_auto.pyx and chiclassy_auto.pxd
+to python/hiclassy/. Edit the generator or template to make lasting changes.

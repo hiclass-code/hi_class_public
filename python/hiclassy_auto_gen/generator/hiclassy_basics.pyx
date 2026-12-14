@@ -1,12 +1,12 @@
 ##############################################################
-# classy_auto.pyx starts with the part of the                #
+# hiclassy_auto.pyx starts with the part of the                #
 # semi-automatic-generated python wrapper                    #
 # that is NOT automatically generated.                       #
 #                                                            #
 # The technical functions and properties defined             #
 # below are defined manually in                              #
-# python/classy_auto_gen/generator/classy_basics.pyx         #
-# and copied at the beginning of classy_auto.pxd             #
+# python/hiclassy_auto_gen/generator/hiclassy_basics.pyx         #
+# and copied at the beginning of hiclassy_auto.pyx             #
 ##############################################################
 
 from math import exp,log
@@ -20,11 +20,11 @@ import cython
 cimport cython
 from scipy.interpolate import CubicSpline, UnivariateSpline, interp1d
 
-# ----------- import cclassy from pxd -----------
+# ----------- import chiclassy from pxd -----------
 # An absolute cimport, found through the include_dirs of the extension in setup.py: a
-# relative one would look for <package>/cclassy_auto.pxd, which fails when the package is
+# relative one would look for <package>/chiclassy_auto.pxd, which fails when the package is
 # renamed (as the CI does to build the reference classyref)
-from cclassy_auto cimport *
+from chiclassy_auto cimport *
 
 
 
@@ -44,12 +44,12 @@ def viewdictitems(d):
         return d.viewitems()
 
 
-__version__ = _VERSION_.decode("utf-8")
+__version__ = _HI_CLASS_VERSION_.decode("utf-8").removeprefix("v")
 
 # Physical constants of CLASS (include/common.h), for the plain-python part of the wrapper
 PHYSICAL_CONSTANTS = {"_c_": _c_, "_G_": _G_, "_Mpc_over_m_": _Mpc_over_m_, "_eV_": _eV_}
 
-# A little utility function to ensure backwards compatibility. This allows classy to define properties that you can also call at the same time
+# A little utility function to ensure backwards compatibility. This allows hiclassy to define properties that you can also call at the same time
 class CallableFloat(float):
   def __call__(self):
     return self
@@ -57,7 +57,7 @@ class CallableFloat(float):
 # Implement a specific Exception (this might not be optimally designed, nor
 # even acceptable for python standards. It, however, does the job).
 # The idea is to raise either an AttributeError if the problem happened while
-# reading the parameters (in the normal Class, this would just return a line in
+# reading the parameters (in the normal HiClass, this would just return a line in
 # the unused_parameters file), or a NameError in other cases. This allows
 # MontePython to handle things differently.
 class CosmoError(Exception):
@@ -65,14 +65,14 @@ class CosmoError(Exception):
         self.message = message.decode() if isinstance(message,bytes) else message
 
     def __str__(self):
-        return '\n\nError in Class: ' + self.message
+        return '\n\nError in HiClass: ' + self.message
 
 
 class CosmoSevereError(CosmoError):
     """
-    Raised when Class failed to understand one or more input parameters.
+    Raised when HiClass failed to understand one or more input parameters.
 
-    This case would not raise any problem in Class default behaviour. However,
+    This case would not raise any problem in HiClass default behaviour. However,
     for parameter extraction, one has to be sure that all input parameters were
     understood, otherwise the wrong cosmological model would be selected.
     """
@@ -81,7 +81,7 @@ class CosmoSevereError(CosmoError):
 
 class CosmoComputationError(CosmoError):
     """
-    Raised when Class could not compute the cosmology at this point.
+    Raised when HiClass could not compute the cosmology at this point.
 
     This will be caught by the parameter extraction code to give an extremely
     unlikely value to this point
@@ -90,7 +90,7 @@ class CosmoComputationError(CosmoError):
 
 
 # Forward declarations of the classes that mirror the structures of the C modules
-# (fully defined in the classy_structures.pyx part of classy_auto.pyx)
+# (fully defined in the hiclassy_structures.pyx part of hiclassy_auto.pyx)
 cdef class Ba
 cdef class Th
 cdef class Pt
@@ -104,13 +104,13 @@ cdef class Op
 cdef class Pr
 
 
-cdef class Class_auto:
+cdef class HiClass_auto:
     """
-    Class wrapping, creates the glue between C and python
+    HiClass wrapping, creates the glue between C and python
 
-    The actual Class wrapping, the only class we will call from MontePython
+    The actual HiClass wrapping, the only class we will call from MontePython
     (indeed the only one we will import, with the command:
-    from classy import Class
+    from hiclassy import HiClass
 
     """
     # A single real C-structure in this class
@@ -132,13 +132,13 @@ cdef class Class_auto:
     cdef readonly Op op
     cdef readonly Pr pr
 
-    cdef int computed # Flag to see if classy has already computed with the given pars
-    cdef int allocated # Flag to see if classy structs are allocated already
+    cdef int computed # Flag to see if hiclassy has already computed with the given pars
+    cdef int allocated # Flag to see if hiclassy structs are allocated already
     cdef object _pars # Dictionary of the parameters
     cdef object ncp   # Keeps track of the structures initialized, in view of cleaning.
 
-    # Absolute path to the installed 'classy' package directory (see __cinit__), used as
-    # CLASS's base_path so that the data files located in classy/external/ (bbn,
+    # Absolute path to the installed 'hiclassy' package directory (see __cinit__), used as
+    # CLASS's base_path so that the data files located in hiclassy/external/ (bbn,
     # distortions, heating, HyRec2020 ...) are found regardless of where the
     # package was installed, instead of relying on the path compiled in at build time.
     cdef char path_to_this[1000]
@@ -246,7 +246,7 @@ cdef class Class_auto:
         self._set_out_of_date(True)
 
     # Create an equivalent of the parameter file. Non specified values will be
-    # taken at their default (in Class)
+    # taken at their default (in HiClass)
     def _fillparfile(self):
         cdef char* dumc
 
@@ -255,7 +255,7 @@ cdef class Class_auto:
             free(self.struct_fc.value)
             free(self.struct_fc.read)
 
-        # If the data located in classy/external/ was found (see __cinit__) and the
+        # If the data located in hiclassy/external/ was found (see __cinit__) and the
         # user did not already set their own base_path, append one more parameter,
         # base_path = path_to_this, so CLASS looks for sBBN, HyRec, heating, distortions
         # data next to the installed package instead of at the path compiled in at
@@ -370,7 +370,7 @@ cdef class Class_auto:
         compute(level=["distortions"])
 
         Main function, execute all the _init methods for all desired modules.
-        This is called in MontePython, and this ensures that the Class instance
+        This is called in MontePython, and this ensures that the HiClass instance
         of this class contains all the relevant quantities. Then, one can deduce
         Pk, Cl, etc...
 
@@ -395,7 +395,7 @@ cdef class Class_auto:
         # If it is the case, simply stop the execution of the function.
         # self.ncp holds every module up to the last one computed, so this needs
         # no call to _check_task_dependency, which costs more than the rest of
-        # this check: the methods in classy.py call compute() each time.
+        # this check: the methods in hiclassy.py call compute() each time.
         if self.computed and self.ncp.issuperset([level] if isinstance(level, str) else level):
             return
 
@@ -446,7 +446,7 @@ cdef class Class_auto:
                     problematic_parameters.append(self.struct_fc.name[i].decode())
             if problem_flag:
                 raise CosmoSevereError(
-                    "Class did not read input parameter(s): %s\n" % ', '.join(
+                    "HiClass did not read input parameter(s): %s\n" % ', '.join(
                     problematic_parameters))
 
         # The following list of computation is straightforward. If the "_init"
@@ -521,4 +521,23 @@ cdef class Class_auto:
         # following functions are only to output the desired numbers
         return
 
+    def get_qs_functions_at_k_and_z_qs_smg(self, double k, double z):
+        """Return the five SMG quasi-static diagnostics at k (1/Mpc) and redshift z.
 
+        The tuple contains mass2_qs, mass2_qs_p, rad2_qs, friction_qs and
+        slope_qs in the order used by the manual wrapper.
+        """
+        cdef double tau, mass2, mass2_p, rad2, friction, slope
+        cdef short approx
+
+        if not np.isfinite(k) or k <= 0 or not np.isfinite(z):
+            raise CosmoSevereError("QS diagnostics require finite k > 0 and finite z.")
+        self.compute(["perturbations"])
+        if not self.ba.has_smg:
+            raise CosmoSevereError("QS diagnostics require an active SMG model.")
+        tau = self.ba.background_tau_of_z(z)
+        if perturbations_qs_functions_at_tau_and_k_qs_smg(
+                self.pr.struct_ptr(), self.ba.struct_ptr(), self.pt.struct_ptr(),
+                k, tau, &mass2, &mass2_p, &rad2, &friction, &slope, &approx) == _FAILURE_:
+            raise CosmoSevereError(self.pt.error_message)
+        return mass2, mass2_p, rad2, friction, slope
