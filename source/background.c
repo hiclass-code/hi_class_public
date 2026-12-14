@@ -2296,7 +2296,6 @@ int background_solve(
              pba->error_message,
              pba->error_message,
              evolver_ndf15_abstol = 1e-15;
-             background_free_noinput(pba);
              free(pvecback);
              free(pvecback_integration);
              free(used_in_output);

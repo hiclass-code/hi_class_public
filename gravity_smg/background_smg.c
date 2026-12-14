@@ -264,6 +264,8 @@ int background_gravity_functions_smg(
   pvecback[pba->index_bg_kinetic_D_smg] = 0.;
   pvecback[pba->index_bg_kinetic_D_prime_smg] = 0.;
 	if (pba->field_evolution_smg == _TRUE_) {
+	  pvecback[pba->index_bg_braiding_over_phi_prime_smg] = 0.;
+	  pvecback[pba->index_bg_beyond_horndeski_over_phi_prime_smg] = 0.;
 	  pvecback[pba->index_bg_kinetic_D_over_phiphi_smg] = 0.;
 	  pvecback[pba->index_bg_kinetic_D_over_phiphi_prime_smg] = 0.;
 	}
@@ -733,7 +735,21 @@ int background_solve_smg(
 	  stability_tests_smg(pba, pvecback, pvecback_integration),
 	  pba->error_message,
 	  pba->error_message,
-	  free(pvecback_derivs);free(pvecback);free(pvecback_integration);background_free(pba);
+	  free(pvecback_derivs);free(pvecback);free(pvecback_integration);
+	);
+
+	/* Refresh splines before differentiating the columns filled in the second loop. */
+	class_call_except(
+	  array_spline_table_lines(pba->loga_table,
+	                           pba->bt_size,
+	                           pba->background_table,
+	                           pba->bg_size,
+	                           pba->d2background_dloga2_table,
+	                           _SPLINE_EST_DERIV_,
+	                           pba->error_message),
+	  pba->error_message,
+	  pba->error_message,
+	  free(pvecback_derivs);free(pvecback);free(pvecback_integration);
 	);
 
 	 /* Yet another (third!) loop to make sure the background table makes sense
@@ -792,6 +808,7 @@ int background_solve_smg(
 
     //A12'
 	  d_over_dtau = factor*pvecback_derivs[pba->index_bg_A12_smg];
+	  copy_to_background_table_smg(pba, i, pba->index_bg_A12_prime_smg, d_over_dtau);
 
     //A13'
 		d_over_dtau = factor*pvecback_derivs[pba->index_bg_A13_smg];
@@ -837,12 +854,26 @@ int background_solve_smg(
 	  while (j < pba->bg_size){
 	  	class_test_except(isnan(pvecback[j]) && (pba->parameters_tuned_smg == _TRUE_),
 	             pba->error_message,
-	             free(pvecback_derivs);free(pvecback);free(pvecback_integration);background_free(pba),
+	             free(pvecback_derivs);free(pvecback);free(pvecback_integration),
 	             "pvecback[%i] = %e at a = %e in background!",j,pvecback[j],pvecback[pba->index_bg_a]);
 	 		j++;
 		}
 
 	}
+
+	/* Refresh splines for interpolation of the derivatives filled in the third loop. */
+	class_call_except(
+	  array_spline_table_lines(pba->loga_table,
+	                           pba->bt_size,
+	                           pba->background_table,
+	                           pba->bg_size,
+	                           pba->d2background_dloga2_table,
+	                           _SPLINE_EST_DERIV_,
+	                           pba->error_message),
+	  pba->error_message,
+	  pba->error_message,
+	  free(pvecback_derivs);free(pvecback);free(pvecback_integration);
+	);
 
 	free(pvecback_derivs);  //free the structure
 
@@ -925,11 +956,12 @@ int background_initial_conditions_smg(
 	  if (pba->background_verbose>3)
 	    printf(" -> Initial conditions: phi = %e, phi' = %e \n",pvecback_integration[pba->index_bi_phi_smg],pvecback_integration[pba->index_bi_phi_prime_smg]);
 
-	  class_test_except(!isfinite(pvecback_integration[pba->index_bi_phi_smg]) || !isfinite(pvecback_integration[pba->index_bi_phi_smg]),
-		 								 pba->error_message,
-	   						 	   free(pvecback);free(pvecback_integration);background_free(pba),
-		 							   "initial phi = %e phi_prime = %e -> check initial conditions",
-		 							 	 pvecback_integration[pba->index_bi_phi_smg],pvecback_integration[pba->index_bi_phi_smg]);
+	  class_test(!isfinite(pvecback_integration[pba->index_bi_phi_smg]) ||
+	             !isfinite(pvecback_integration[pba->index_bi_phi_prime_smg]),
+	             pba->error_message,
+	             "initial phi = %e phi_prime = %e -> check initial conditions",
+	             pvecback_integration[pba->index_bi_phi_smg],
+	             pvecback_integration[pba->index_bi_phi_prime_smg]);
 	 }
 	if (pba->M2_evolution_smg == _TRUE_)
 	  if (pba->background_verbose>3)
