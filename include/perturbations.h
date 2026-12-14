@@ -916,6 +916,10 @@ extern "C" {
                          struct perturbations * ppt
                          );
 
+  int perturbations_free_noinput(
+                                 struct perturbations * ppt
+                                 );
+
   int perturbations_free_input(
                                struct perturbations * ppt
                                );
@@ -1030,6 +1034,15 @@ extern "C" {
   int perturbations_vector_free(
                                 struct perturbations_vector * pv
                                 );
+
+  int perturbations_solve_free(
+                               struct perturbations * ppt,
+                               int * interval_number_of,
+                               double * interval_limit,
+                               int ** interval_approx,
+                               int interval_number,
+                               struct perturbations_workspace * ppw
+                               );
 
   int perturbations_initial_conditions(
                                        struct precision * ppr,

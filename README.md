@@ -33,16 +33,16 @@ This installs the Python wrapper and builds the C core. You need Python 3.9 or n
 ```bash
 git clone https://github.com/hiclass-code/hi_class_public.git
 cd hi_class_public
-make class
+make -j class
 ```
 
-To build the Python wrapper, run:
+To build and install the Python wrapper from the repository root, run:
 
 ```bash
-make
+python -m pip install .
 ```
 
-If compilation fails, check the Makefile for compiler, optimization flags, and OpenMP settings.
+If the build selects the wrong compilers, set `CC` and `CXX` explicitly. For example, with GCC 14 installed, use `CC=gcc-14 CXX=g++-14 make -j class` or `CC=gcc-14 CXX=g++-14 python -m pip install .`.
 
 ## Quick start
 

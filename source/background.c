@@ -843,6 +843,11 @@ int background_init(
 
   /** Summary: */
 
+  /** - not allocated until this function succeeds: input_prepare_pk_eq() runs background_init() and
+      background_free_noinput() on this structure, which leaves the flag set, and if it stayed set after
+      an error here, the caller would free the tables that the error path below has already freed */
+  pba->is_allocated = _FALSE_;
+
   /** - write class version */
   if (pba->background_verbose > 0) {
     // _smg
@@ -866,20 +871,32 @@ int background_init(
              pba->error_message,
              pba->error_message);
 
-  /** - integrate the background over log(a), allocate and fill the background table */
-  class_call(background_solve(ppr,pba),
-             pba->error_message,
-             pba->error_message);
+  /** - integrate the background over log(a), allocate and fill the background table.
+      From here on, an error frees the tables: pba->is_allocated is still false, so the caller will not. */
+  pba->tau_table = NULL;
+  pba->z_table = NULL;
+  pba->loga_table = NULL;
+  pba->d2tau_dz2_table = NULL;
+  pba->d2z_dtau2_table = NULL;
+  pba->background_table = NULL;
+  pba->d2background_dloga2_table = NULL;
+
+  class_call_except(background_solve(ppr,pba),
+                    pba->error_message,
+                    pba->error_message,
+                    background_free_noinput(pba));
 
   /** - find and store a few derived parameters at radiation-matter equality */
-  class_call(background_find_equality(ppr,pba),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(background_find_equality(ppr,pba),
+                    pba->error_message,
+                    pba->error_message,
+                    background_free_noinput(pba));
 
   /* - write a summary of the budget of the universe */
-  class_call(background_output_budget(pba),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(background_output_budget(pba),
+                    pba->error_message,
+                    pba->error_message,
+                    background_free_noinput(pba));
 
   pba->is_allocated = _TRUE_;
 
@@ -1949,9 +1966,9 @@ int background_solve(
   /* parameters and workspace for the background_derivs function */
   struct background_parameters_and_workspace bpaw;
   /* vector of quantities to be integrated */
-  double * pvecback_integration;
+  double * pvecback_integration = NULL;
   /* vector of all background quantities */
-  double * pvecback;
+  double * pvecback = NULL;
   /* comoving radius coordinate in Mpc (equal to conformal distance in flat case) */
   double comoving_radius=0.;
   /* conformal distance in Mpc (equal to comoving radius in flat case) */
@@ -1967,7 +1984,7 @@ int background_solve(
   /* indices for the different arrays */
   int index_loga, index_scf;
   /* what parameters are used in the output? */
-  int * used_in_output;
+  int * used_in_output = NULL;
 
   /* index of ncdm species */
   int n_ncdm;
@@ -1982,9 +1999,9 @@ int background_solve(
 
   /** - impose initial conditions with background_initial_conditions() */
   class_call_except(background_initial_conditions(ppr,pba,pvecback,pvecback_integration,&(loga_ini)),
-             pba->error_message,
-             pba->error_message,
-             free(pvecback);free(pvecback_integration););
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
   /** - Determine output vector */
   loga_final = 0.; // with our conventions, loga is in fact log(a/a_0); we integrate until today, when log(a/a_0) = 0
@@ -2132,35 +2149,38 @@ int background_solve(
   }
 
   /** - fill tables of second derivatives (in view of spline interpolation) */
-  class_call(array_spline_table_lines(pba->z_table,
-                                      pba->bt_size,
-                                      pba->tau_table,
-                                      1,
-                                      pba->d2tau_dz2_table,
-                                      _SPLINE_EST_DERIV_,
-                                      pba->error_message),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(array_spline_table_lines(pba->z_table,
+                                             pba->bt_size,
+                                             pba->tau_table,
+                                             1,
+                                             pba->d2tau_dz2_table,
+                                             _SPLINE_EST_DERIV_,
+                                             pba->error_message),
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
-  class_call(array_spline_table_lines(pba->tau_table,
-                                      pba->bt_size,
-                                      pba->z_table,
-                                      1,
-                                      pba->d2z_dtau2_table,
-                                      _SPLINE_EST_DERIV_,
-                                      pba->error_message),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(array_spline_table_lines(pba->tau_table,
+                                             pba->bt_size,
+                                             pba->z_table,
+                                             1,
+                                             pba->d2z_dtau2_table,
+                                             _SPLINE_EST_DERIV_,
+                                             pba->error_message),
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
-  class_call(array_spline_table_lines(pba->loga_table,
-                                      pba->bt_size,
-                                      pba->background_table,
-                                      pba->bg_size,
-                                      pba->d2background_dloga2_table,
-                                      _SPLINE_EST_DERIV_,
-                                      pba->error_message),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(array_spline_table_lines(pba->loga_table,
+                                             pba->bt_size,
+                                             pba->background_table,
+                                             pba->bg_size,
+                                             pba->d2background_dloga2_table,
+                                             _SPLINE_EST_DERIV_,
+                                             pba->error_message),
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
   if (pba->has_smg == _TRUE_) {
    class_call_except(background_solve_smg(pba, pvecback, pvecback_integration),
