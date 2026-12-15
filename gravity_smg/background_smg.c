@@ -1190,7 +1190,6 @@ int background_output_data_smg(
 			class_store_double(dataptr,pvecback[pba->index_bg_C0_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C1_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C2_smg],_TRUE_,storeidx);
-			class_store_double(dataptr,pvecback[pba->index_bg_C2_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C3_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C4_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C5_smg],_TRUE_,storeidx);
@@ -1202,6 +1201,7 @@ int background_output_data_smg(
 			class_store_double(dataptr,pvecback[pba->index_bg_C11_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C12_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C13_smg],_TRUE_,storeidx);
+			class_store_double(dataptr,pvecback[pba->index_bg_C14_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C15_smg],_TRUE_,storeidx);
 			class_store_double(dataptr,pvecback[pba->index_bg_C16_smg],_TRUE_,storeidx);
 		}

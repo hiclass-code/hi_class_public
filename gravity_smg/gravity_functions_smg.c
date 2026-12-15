@@ -611,26 +611,33 @@ int gravity_functions_As_from_alphas_smg(
 	- (kin_p + 3./2.*bra*bra_p)/a/H;
 
   // A12
-	pvecback[pba->index_bg_A12_smg] =
-	+ kin/2. - 3.*bra*(3./2. - bra) - run*(kin + 3./2.*pow(bra,2))
-	- 9./4.*(
-		+ (6.*DelM2/M2 + bra*(2./M2 - 7. + 2.*bra))*pow(H,-2)*rho_tot
-		+ (6.*DelM2/M2  - 2.*kin + bra*(2./M2 - 5. - 2.*bra))*pow(H,-2)*p_tot
-		+ (6. - 5.*bra - 2.*pow(bra,2) - 2.*kin)*pow(H,-2)*p_smg
-		- 6.*(1./M2 - 2. + bra)*pow(H,-4)*p_tot*p_smg
-		+ 3.*(2. - bra)*pow(H,-4)*pow(p_smg,2)
-		+ 3.*(2.*DelM2/M2 - bra)*(
-			+ rho_tot*p_tot + pow(p_tot,2) + rho_tot*p_smg
-		)*pow(H,-4)
-		+ (2. - bra)*(
-			+ 3. - 2.*bra + 3.*pow(H,-2)*(p_tot + p_smg)
-		)*pow(H,-2)*rho_smg
-		+ 2.*bra*pow(H,-3)*p_tot_p/a/M2
-	)
-	- (
-	 	+ kin_p
-	 	+ 3./2.*(3. + bra + 3.*pow(H,-2)*(p_tot + p_smg))*bra_p
-	)/a/H;
+  if (pba->is_quintessence_smg && pba->kineticity_safe_smg == 0.) {
+    /* For canonical quintessence, 3 (rho_smg + p_smg) = H^2 alpha_K.
+       Simplify before evaluation to avoid cancellation near w = -1. */
+    pvecback[pba->index_bg_A12_smg] = -4.*kin - kin_p/factor;
+  }
+  else {
+    pvecback[pba->index_bg_A12_smg] =
+    + kin/2. - 3.*bra*(3./2. - bra) - run*(kin + 3./2.*pow(bra,2))
+    - 9./4.*(
+      + (6.*DelM2/M2 + bra*(2./M2 - 7. + 2.*bra))*pow(H,-2)*rho_tot
+      + (6.*DelM2/M2  - 2.*kin + bra*(2./M2 - 5. - 2.*bra))*pow(H,-2)*p_tot
+      + (6. - 5.*bra - 2.*pow(bra,2) - 2.*kin)*pow(H,-2)*p_smg
+      - 6.*(1./M2 - 2. + bra)*pow(H,-4)*p_tot*p_smg
+      + 3.*(2. - bra)*pow(H,-4)*pow(p_smg,2)
+      + 3.*(2.*DelM2/M2 - bra)*(
+        + rho_tot*p_tot + pow(p_tot,2) + rho_tot*p_smg
+      )*pow(H,-4)
+      + (2. - bra)*(
+        + 3. - 2.*bra + 3.*pow(H,-2)*(p_tot + p_smg)
+      )*pow(H,-2)*rho_smg
+      + 2.*bra*pow(H,-3)*p_tot_p/a/M2
+    )
+    - (
+       + kin_p
+       + 3./2.*(3. + bra + 3.*pow(H,-2)*(p_tot + p_smg))*bra_p
+    )/a/H;
+  }
 
   // A13
 	pvecback[pba->index_bg_A13_smg] =

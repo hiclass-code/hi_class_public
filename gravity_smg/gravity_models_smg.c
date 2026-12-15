@@ -890,7 +890,10 @@ int gravity_models_get_Gs_smg(
     double V, V_phi;
 
     V = pow(pba->H0/pba->h,2)* V0 * pow(phi, -n) * exp(lambda*pow(phi, m));
-    V_phi = (lambda * m * pow(phi, m) - n) /phi * V;
+    double dlnV = (lambda*m*pow(phi,m) - n)/phi;
+    double d2lnV = (lambda*m*(m-1.)*pow(phi,m) + n)/(phi*phi);
+    V_phi = dlnV*V;
+    pgf->G2_phiphi = -V*(dlnV*dlnV + d2lnV);
 
     pgf->G2 = X - V;
     pgf->G2_X = 1.;
@@ -907,6 +910,8 @@ int gravity_models_get_Gs_smg(
     double V, V_phi;
     double x = tanh(phi/(sqrt(6*alpha)));
     double y = sinh(sqrt(2/(3*alpha))*phi);
+    double dx = (1.-x*x)/sqrt(6.*alpha);
+    double d2x = -2.*x*dx/sqrt(6.*alpha);
     V = alpha* c2 * pow(x,p)/pow(1+x, 2*n);
 
     V_phi = sqrt(2*alpha/3)*c2* pow(x,p)* (p +(p-2*n)*x)/(y * pow(1+x,2*n +1));
@@ -914,6 +919,11 @@ int gravity_models_get_Gs_smg(
     pgf->G2 = X - V;
     pgf->G2_X = 1.;
     pgf->G2_phi = -V_phi;
+    /* Differentiate V(x(phi)) twice. Avoid dividing by x near the minimum. */
+    double V_x = alpha*c2*pow(x,p-1.)*pow(1.+x,-2.*n-1.)*(p+(p-2.*n)*x);
+    double V_xx = alpha*c2*pow(x,p-2.)*pow(1.+x,-2.*n-2.)*
+      (p*(p-1.) + 2.*p*(p-1.-2.*n)*x + (p-2.*n)*(p-2.*n-1.)*x*x);
+    pgf->G2_phiphi = -(V_xx*dx*dx + V_x*d2x);
 
    class_test((phi < 0. ) && ( phi_prime > 0 )
            && (pba->parameters_tuned_smg == _TRUE_)

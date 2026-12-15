@@ -126,11 +126,12 @@ int input_read_parameters_smg(
     }
   }
 
-  class_call(parser_read_string(pfc, "use_pert_var_deltaphi_smg", &string1, &flag1, errmsg),
+  int has_deltaphi_option;
+  class_call(parser_read_string(pfc, "use_pert_var_deltaphi_smg", &string1, &has_deltaphi_option, errmsg),
              errmsg,
              errmsg);
 
-  if (flag1 == _TRUE_){
+  if (has_deltaphi_option == _TRUE_){
     if((strstr(string1,"y") != NULL) || (strstr(string1,"Y") != NULL)){
       ppt->use_pert_var_deltaphi_smg = _TRUE_;
     }
@@ -177,7 +178,9 @@ int input_read_parameters_smg(
 
   if(pba->field_evolution_smg == _TRUE_){
 
-    //TODO: include generic stuff for covariant theories
+    /* V_x = -delta_phi/phi' is singular at tracker turning points. */
+    if (!has_deltaphi_option && pba->gravity_model_smg == quintessence_tracker)
+      ppt->use_pert_var_deltaphi_smg = _TRUE_;
 
   }
   else {
