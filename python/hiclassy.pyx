@@ -10,38 +10,19 @@ used to run and extract hi_class results.
 It is based on the original manually written CLASS wrapper.
 
 CLASS is a cosmological theory code described at https://class-code.net
-The classy documentation can be found at https://class-code.readthedocs.io
+The upstream classy documentation can be found at https://class-code.readthedocs.io
 
 Copyright (C) 2026  Julien Lesgourgues, Thomas Tram, Nils Schoeneberg
 """
 
-############################################################################################
-#                    THIS IS THE *OLD* PYTHON WRAPPER OF CLASS                             #
-#                                                                                          #
-# It was created in 2012 and constantly updated until 2026, v3.4.5, but not since then.    #
-#                                                                                          #
-# Since v3.4.5, the new, maintained wrapper of CLASS is python/classy/classy.py            #
-# The new wrapper is fully compatible with the old one. It includes all the functions      #
-# of the old wrapper with the same syntax.                                                 #
-#                                                                                          #
-# The old wrapper can still be used by editing setup.py, changing the commented line       #
-# at the beginning, and re-building classy with 'pip3 install .'                           #
-# After the build, both the old and new wrapper provide a python module called 'classy'.   #
-#                                                                                          #
-# The documentation can be found at https://class-code.readthedocs.io                      #
-#                                                                                          #
-# Main difference between the old/new wrapper approaches:                                  #
-# - The old wrapper python/classy.pyx uses Cython and directly calls a few selected        #
-#   functions in the C code.                                                               #
-# - When the new wrapper is compiled, setup.py calls a script that parses all external     #
-#   functions in the C code and converts them to python using Cython. The Cython version   #
-#   of the C function can be seen in the semi-automatically-generated file                 #
-#   python/classy/classy_auto.pyx. The new module python/classy/classy.py is in plain      #
-#   python, because it calls these already-translated functions.                           #
-#                                                                                          #
-# With the old wrapper, only the functions defined in python/classy.pyx are available.     #
-# With the new wrapper, in addition, all external CLASS functions are exposed to the user. #
-#                                                                                          #
+# Manual hi_class wrapper, based on the original CLASS wrapper (2012–2026).
+# To build this version, select WRAPPER = "old" in setup.py and run
+# pip install . from the repository root. Both builds expose hiclassy.HiClass.
+#
+# This file calls selected C functions directly through Cython. The default
+# wrapper in python/hiclassy/hiclassy.py uses the bindings generated in
+# python/hiclassy/hiclassy_auto.pyx from the C headers.
+#
 # The old wrapper was initially written and developped by Benjamin Audren,                 #
 # under the precious guidance of Karim Benabed and some supervision from JL.               #
 # It was further developped by the main CLASS authors, JL, Thomas Tram, Nils Schoeneberg,  #
@@ -386,8 +367,7 @@ cdef class HiClass:
         sprintf(self.fc.filename,"%s",dumc)
         self.ncp = set()
         if default: self.set_default()
-        # The data files (BBN, HyRec, ...) of this module's own package, which is
-        # not called classy in a renamed build such as the reference classyref.
+        # Locate BBN and HyRec data in this package, even in a renamed build.
         try:
           import importlib.resources
           resource_path = abspath(importlib.resources.files(__package__))

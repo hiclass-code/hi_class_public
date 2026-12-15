@@ -1746,9 +1746,8 @@ int input_read_precisions(struct file_content * pfc,
      We CANNOT gate this on pba->has_smg: that flag receives its default in
      input_default_params (called from input_read_parameters), which runs
      AFTER this function — here it is still uninitialized memory. Instead we
-     peek at the input directly: smg is enabled iff Omega_smg is given and
-     nonzero, the exact condition under which input_read_parameters will later
-     call input_read_parameters_smg and set has_smg. */
+     inspect the input directly. The integration tolerance also applies to
+     debug runs, which keep their existing ISW and background sampling. */
   {
     int Nloga; double Omega_smg; int flag_Nloga, flag_smg;
     class_call(parser_read_double(pfc,"Omega_smg",&Omega_smg,&flag_smg,errmsg),
@@ -1774,6 +1773,25 @@ int input_read_precisions(struct file_content * pfc,
                  errmsg,errmsg);
       if (flag_Nloga == _FALSE_)
         ppr->background_Nloga = 3000;
+    }
+
+    /* Match the precedence used by input_read_parameters. */
+    if (flag_smg == _FALSE_) {
+      class_call(parser_read_double(pfc,"Omega_smg_debug",&Omega_smg,&flag_smg,errmsg),
+                 errmsg,errmsg);
+    }
+    if ((flag_smg == _TRUE_) && (Omega_smg != 0.)) {
+      int flag_tol_background;
+
+      /* Retain the tighter SMG tolerance unless explicitly overridden.
+         At 1.e-7, integration errors can make c_s^2 spuriously negative
+         on the normal branch of cccg_exp. */
+      class_call(parser_read_double(pfc,"tol_background_integration",
+                                    &ppr->tol_background_integration,
+                                    &flag_tol_background,errmsg),
+                 errmsg,errmsg);
+      if (flag_tol_background == _FALSE_)
+        ppr->tol_background_integration = 1.e-10;
     }
   }
 
@@ -5913,7 +5931,7 @@ int input_select_perturbations_evolver(struct file_content * pfc,
       The flags pba->has_dcdm, ... are only set by background_indices(),
       after the input module: here they hold whatever was in memory (the
       stack of input_try_unknown_parameters() during shooting, or the
-      previous model of the same classy object). So the species are
+      previous model of the same HiClass object). So the species are
       detected from their density parameters instead, with the same
       tests as in background_indices() (decaying dark radiation only
       exists together with decaying dark matter). */

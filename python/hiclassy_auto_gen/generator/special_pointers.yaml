@@ -7,7 +7,7 @@
 # (In CLASS, an external function is just defined as a function written
 # in a module file xxx.c before the function xxx_init(). These are the
 # functions that need to be known by other C modules and/or by the python
-# module classy. All other functions are only used internally, inside each
+# module hiclassy. All other functions are only used internally, inside each
 # module. Thus, only external functions are wrapped in Cython.)
 #
 # The argument of the C functions include pointers to array.

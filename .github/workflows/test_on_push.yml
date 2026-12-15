@@ -1,6 +1,7 @@
 name: Build and light test
 
-on: [push]
+on:
+  workflow_dispatch:
 
 permissions:
   contents: read

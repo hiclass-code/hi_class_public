@@ -10,7 +10,7 @@
 
 
 # import necessary modules
-from classy import Class
+from hiclassy import HiClass
 from math import pi
 import numpy as np
 #get_ipython().run_line_magic('matplotlib', 'inline')
@@ -51,13 +51,13 @@ l_max_vectors = 1000
 #             We also choose isocurvature initial conditions
 ###############
 #
-M1 = Class()
+M1 = HiClass()
 M1.set(common_settings) # new input
 M1.set({'output':'tCl,pCl,wTk','modes':'v','lensing':'no','r_v':0.1,'n_v':0,'ic_v':'iso',
        'l_max_vectors':l_max_vectors})
 clviso = M1.raw_cl(l_max_vectors)  # raw_cl gives the unlensed spectrum
 
-M2 = Class()
+M2 = HiClass()
 M2.set(common_settings) # new input
 M2.set({'output':'tCl,pCl,wTk','modes':'v','lensing':'no','r_v':0.1,'n_v':0,'ic_v':'oct',
        'l_max_vectors':l_max_vectors})

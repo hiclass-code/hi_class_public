@@ -1,10 +1,7 @@
 name: Nosetests and Valgrind
 
-# To run this workflow on other branches than devel, uncomment line 4 and comment line 5-7.
-#on: [push]
 on:
-  schedule:
-    - cron: '0 20 * * *'  # Daily at UTC 20:00
+  workflow_dispatch:
 
 # iftest reads the list of earlier runs of this workflow.
 permissions:

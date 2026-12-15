@@ -1,12 +1,5 @@
-# Bunch of declarations from C to python used by the OLD wrapper python/classy.pyx.
-
-############################################################################################
-#                THIS IS PART OF THE *OLD* PYTHON WRAPPER OF CLASS                         #
-#                                                                                          #
-# It was created in 2012 and constantly updated until 2026, v3.4.5, but not since then.    #
-#                                                                                          #
-# Since v3.4.5, the new, maintained wrapper of CLASS is python/classy/classy.py            #
-############################################################################################
+# C declarations for the manual hi_class wrapper in python/hiclassy.pyx.
+# The default wrapper uses python/hiclassy/chiclassy_auto.pxd instead.
 
 cdef extern from "class.h":
 

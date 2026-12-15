@@ -30,9 +30,9 @@ LambdaCDM.compute()
 h = LambdaCDM.h()
 
 
-# get P(k) at redhsift z
+# get P(k) at redshift z
 z=0.
-# get P(k)'s with the syntax favored in the new classy wrapper
+# Use the automatic hiclassy wrapper syntax.
 try:
     # get linear P(k,z) in Mpc^3 and convert it to (Mpc/h)^3
     Pk_lin = LambdaCDM.get_pk_all(kk*h,z,pk_output='linear')*h**3
@@ -42,7 +42,7 @@ try:
     Pk_nw = np.array([LambdaCDM.get_pk_all(k*h,z,pk_output='numerical_nowiggle')*h**3 for k in kk])
     # get the linear no-wiggle spectrum from an analytic approximation (Eisenstein & Hu)
     Pk_an_nw = np.array([LambdaCDM.get_pk_all(k*h,z,pk_output='analytical_nowiggle')*h**3 for k in kk])
-# if it failed, get P(k)'s with the syntax understood by the old classy wrapper
+# Fall back to the manual hiclassy wrapper syntax.
 except:
     Pk_lin = LambdaCDM.get_pk_all(kk*h,z,nonlinear=False)*h**3
     Pk = LambdaCDM.get_pk_all(kk*h,z,nonlinear=True)*h**3

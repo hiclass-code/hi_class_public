@@ -6,17 +6,17 @@
 # and pointers/arrays:
 # - The single variables are parsed automatically by generate_structures.py
 #   and declared as properties of the mirroring python classes (Ba, Th...)
-#   in the generated file classy_structures.pyx, which is then copied to
-#   classy_auto.pyx.
+#   in the generated file hiclassy_structures.pyx, which is then copied to
+#   hiclassy_auto.pyx.
 # - The pointers/arrays are ignored by the automatic parser because the script
 #   cannot guess with which size they should be allocated in Cython.
 #
-# The pointers/arrays that are never used in classy.py can be simply ignored.
-# The ones that are used in classy.py need to be declared here manually
+# The pointers/arrays that are never used in hiclassy.py can be simply ignored.
+# The ones that are used in hiclassy.py need to be declared here manually
 # together with their size.
 #
 # Thus, this file needs to be updated whenever a new pointer declared inside
-# one of the main C-module structures needs to be known by classy.py.
+# one of the main C-module structures needs to be known by hiclassy.py.
 #
 #-----------------------------------------------------------------------------
 # HOW TO UPDATE THIS FILE?

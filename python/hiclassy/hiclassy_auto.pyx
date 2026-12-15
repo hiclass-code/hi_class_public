@@ -53,7 +53,7 @@ from scipy.interpolate import CubicSpline, UnivariateSpline, interp1d
 # ----------- import chiclassy from pxd -----------
 # An absolute cimport, found through the include_dirs of the extension in setup.py: a
 # relative one would look for <package>/chiclassy_auto.pxd, which fails when the package is
-# renamed (as the CI does to build the reference classyref)
+# renamed for a reference build.
 from chiclassy_auto cimport *
 
 
