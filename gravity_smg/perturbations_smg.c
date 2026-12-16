@@ -44,12 +44,15 @@ int get_gravity_coefficients_smg(
                                  double * c9, double * c10, double * c11, double * c12,
                                  double * c13, double * c14, double * c15, double * c16,
                                  double * res_p, double * cD_p, double * cB_p, double * cH_p,
-                                 double * c9_p, double * c10_p, double * c12_p, double * c13_p
+                                 double * c0_p, double * c9_p, double * c10_p, double * c12_p,
+                                 double * c13_p
                                  ){
 
   double a = pvecback[pba->index_bg_a];
   double H = pvecback[pba->index_bg_H];
   double Hp = pvecback[pba->index_bg_H_prime];
+  double rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
+  double rho_smg = pvecback[pba->index_bg_rho_smg];
 
   *delM2 = pvecback[pba->index_bg_delta_M2_smg];
   *M2 = pvecback[pba->index_bg_M2_smg];
@@ -86,6 +89,7 @@ int get_gravity_coefficients_smg(
     *cD_p  = pvecback[pba->index_bg_kinetic_D_over_phiphi_prime_smg];
     *cB_p  = pvecback[pba->index_bg_braiding_over_phi_prime_smg];
     *cH_p  = pvecback[pba->index_bg_beyond_horndeski_over_phi_prime_smg];
+    *c0_p  = pvecback[pba->index_bg_C0_prime_smg];
     *c9_p  = pvecback[pba->index_bg_C9_prime_smg];
     *c10_p = pvecback[pba->index_bg_C10_prime_smg];
     *c12_p = pvecback[pba->index_bg_C12_prime_smg];
@@ -118,6 +122,7 @@ int get_gravity_coefficients_smg(
     *cD_p  = pvecback[pba->index_bg_kinetic_D_prime_smg];
     *cB_p  = pvecback[pba->index_bg_braiding_prime_smg];
     *cH_p  = pvecback[pba->index_bg_beyond_horndeski_prime_smg];
+    *c0_p  = pvecback[pba->index_bg_A0_prime_smg];
     *c9_p  = pvecback[pba->index_bg_A9_prime_smg];
     *c10_p = pvecback[pba->index_bg_A10_prime_smg];
     *c12_p = pvecback[pba->index_bg_A12_prime_smg];
@@ -193,32 +198,14 @@ int perturbations_tests_smg(
                ppt->error_message);
 
     //Approximation for k_min
-    perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                            ppr,
-                                            pba,
-                                            ppt,
-                                            k_min,
-                                            tau,
-                                            &mass2_qs,
-                                            &mass2_qs_p,
-                                            &rad2_qs,
-                                            &friction_qs,
-                                            &slope_qs,
-                                            &approx_k_min);
+    class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k_min, tau,
+               &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx_k_min),
+               ppt->error_message, ppt->error_message);
 
     //Approximation for k_max
-    perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                            ppr,
-                                            pba,
-                                            ppt,
-                                            k_max,
-                                            tau,
-                                            &mass2_qs,
-                                            &mass2_qs_p,
-                                            &rad2_qs,
-                                            &friction_qs,
-                                            &slope_qs,
-                                            &approx_k_max);
+    class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k_max, tau,
+               &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx_k_max),
+               ppt->error_message, ppt->error_message);
 
     class_test(approx_k_min != approx_k_max,
                ppt->error_message,
@@ -427,18 +414,9 @@ int perturbations_print_variables_smg(
   double x_prime_smg = ppw->pvecmetric[ppw->index_mt_x_prime_smg];
   double x_prime_prime_smg = ppw->pvecmetric[ppw->index_mt_x_prime_prime_smg];
 
-  perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                          ppr,
-                                          pba,
-                                          ppt,
-                                          k,
-                                          tau,
-                                          &mass2_qs,
-                                          &mass2_qs_p,
-                                          &rad2_qs,
-                                          &friction_qs,
-                                          &slope_qs,
-                                          &approx);
+  class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k, tau,
+             &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx),
+             ppt->error_message, ppt->error_message);
 
   /* Scalar field smg*/
   class_store_double(dataptr, x_smg, _TRUE_, storeidx);
@@ -529,7 +507,7 @@ int perturbations_einstein_scalar_smg(
   double res, cD, cK, cB, cH;
   double c0, c1, c2, c3, c4, c5, c6, c7, c8;
   double c9, c10, c11, c12, c13, c14, c15, c16;
-  double c9_p, c10_p, c12_p, c13_p;
+  double c0_p, c9_p, c10_p, c12_p, c13_p;
   double res_p, cD_p, cB_p, cH_p;
 
   H = ppw->pvecback[pba->index_bg_H];
@@ -544,7 +522,7 @@ int perturbations_einstein_scalar_smg(
       & cD, & cK, & cB, & cH, & c0, & c1, & c2, & c3,
       & c4, & c5, & c6, & c7, & c8, & c9, & c10, & c11,
       & c12, & c13, & c14, & c15, & c16,  & res_p, & cD_p, & cB_p,
-      & cH_p, & c9_p, & c10_p, & c12_p, & c13_p
+      & cH_p, & c0_p, & c9_p, & c10_p, & c12_p, & c13_p
     ),
     ppt->error_message,
     ppt->error_message);
@@ -652,6 +630,13 @@ int perturbations_einstein_scalar_smg(
     - 2.*res*c14*H*ppw->pvecmetric[ppw->index_mt_x_prime_smg]/a;
 
 
+  /* alpha = (h'+6eta')/2k^2 */
+  ppw->pvecmetric[ppw->index_mt_alpha] =
+  (
+    + ppw->pvecmetric[ppw->index_mt_h_prime]
+    + 6.*ppw->pvecmetric[ppw->index_mt_eta_prime]
+  )/2./k2;
+
   /* third equation involving total pressure */
   ppw->pvecmetric[ppw->index_mt_h_prime_prime] =
   (
@@ -677,13 +662,6 @@ int perturbations_einstein_scalar_smg(
       a*a*ppr->einstein00_friction*ppw->pvecmetric[ppw->index_mt_einstein00];
   }
 
-
-  /* alpha = (h'+6eta')/2k^2 */
-  ppw->pvecmetric[ppw->index_mt_alpha] =
-  (
-    + ppw->pvecmetric[ppw->index_mt_h_prime]
-    + 6.*ppw->pvecmetric[ppw->index_mt_eta_prime]
-  )/2./k2;
 
 
   /* eventually, infer first-order tight-coupling approximation for photon
@@ -854,8 +832,7 @@ int perturbations_get_approximation_qs_smg(
   int qs_array_smg[] = _VALUES_QS_SMG_FLAGS_;
   double mass2_qs, mass2_qs_p, rad2_qs, friction_qs, slope_qs;
 
-  class_alloc(ppw->tau_scheme_qs_smg,sizeof(qs_array_smg)/sizeof(int)*sizeof(double),ppt->error_message);
-
+  double schedule[sizeof(qs_array_smg)/sizeof(int)] = {0.};
 
   /* Loop to anticipate the initial integration time if the qs_smg
      state is different from ppt->initial_approx_qs_smg. This uses
@@ -872,18 +849,9 @@ int perturbations_get_approximation_qs_smg(
 
     /* Main loop for antcipating the integration time */
     while (((tau_upper - tau_lower)/tau_lower > ppr->tol_tau_approx) && is_early_enough == _FALSE_) {
-      perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                              ppr,
-                                              pba,
-                                              ppt,
-                                              k,
-                                              tau_upper,
-                                              &mass2_qs,
-                                              &mass2_qs_p,
-                                              &rad2_qs,
-                                              &friction_qs,
-                                              &slope_qs,
-                                              &approx);
+      class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k, tau_upper,
+                 &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx),
+                 ppt->error_message, ppt->error_message);
       if (approx == ppt->initial_approx_qs_smg) {
         is_early_enough = _TRUE_;
       }
@@ -917,127 +885,52 @@ int perturbations_get_approximation_qs_smg(
   if ((ppt->method_qs_smg == automatic) || (ppt->method_qs_smg == fully_dynamic_debug) || (ppt->method_qs_smg == quasi_static_debug)) {
 
     int size_sample = ppr->n_max_qs_smg;
+    int size_array, size_scheme;
+    double * samples;
+    int * states;
 
-    double * tau_sample;
-    double * slope_sample;
-    int * approx_sample;
+    class_test(size_sample <= 0 || ppr->n_min_qs_smg <= 0 || *tau_ini >= tau_end,
+               ppt->error_message, "Invalid sampling range for the QS schedule.");
 
-    class_alloc(tau_sample,size_sample*sizeof(double),ppt->error_message);
-    class_alloc(slope_sample,size_sample*sizeof(double),ppt->error_message);
-    class_alloc(approx_sample,size_sample*sizeof(int),ppt->error_message);
+    /* Keep the samples and the compressed intervals in two work buffers.
+       The second compression can reuse the original sample storage. */
+    class_alloc(samples, 4*sizeof(double)*size_sample, ppt->error_message);
+    states = malloc(2*sizeof(int)*size_sample);
+    class_test_except(states == NULL, ppt->error_message, free(samples),
+                      "Could not allocate QS approximation states.");
+    double * tau_sample = samples;
+    double * slope_sample = tau_sample + size_sample;
+    double * tau_array = slope_sample + size_sample;
+    double * slope_array = tau_array + size_sample;
+    int * approx_sample = states;
+    int * approx_array = states + size_sample;
 
-    /**
-     * Input: background table
-     * Output: sample of the approx scheme and the decaying rate
-     * of the oscillations (slope)
-     **/
-    sample_approximation_qs_smg(
-            ppr,
-            pba,
-            ppt,
-            k,
-            *tau_ini,
-            tau_end,
-            tau_sample,
-            slope_sample,
-            approx_sample,
-            &size_sample
-            );
+    class_call_except(sample_approximation_qs_smg(ppr, pba, ppt, k, *tau_ini, tau_end,
+                                                 tau_sample, slope_sample, approx_sample, &size_sample),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
 
+    class_call_except(shorten_first_qs_smg(tau_sample, slope_sample, approx_sample, size_sample,
+                                         tau_array, slope_array, approx_array, &size_array, tau_end),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
 
-    double * tau_array;
-    double * slope_array;
-    int * approx_array;
-    int size_array = size_sample;
+    class_call_except(correct_with_slope_qs_smg(ppr, pba, ppt, *tau_ini, tau_end,
+                                              tau_array, slope_array, approx_array, size_array),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
 
-    class_alloc(tau_array,size_array*sizeof(double),ppt->error_message);
-    class_alloc(slope_array,size_array*sizeof(double),ppt->error_message);
-    class_alloc(approx_array,size_array*sizeof(int),ppt->error_message);
+    class_call_except(shorten_second_qs_smg(tau_array, approx_array, size_array,
+                                          tau_sample, approx_sample, &size_scheme),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
 
-    /**
-     * Input: sample of the time, slope and approximation scheme
-     *   at small time interval
-     * Output: arrays containing the time, the slope and the approximation
-     * scheme only when it changes
-     **/
-    shorten_first_qs_smg(
-            tau_sample,
-            slope_sample,
-            approx_sample,
-            size_sample,
-            tau_array,
-            slope_array,
-            approx_array,
-            &size_array,
-            tau_end
-            );
-
-    free(tau_sample);
-    free(slope_sample);
-    free(approx_sample);
-
-    /**
-     * Input: arrays with time, slope and approximation schemes
-     * Output: arrays with time and approximation scheme corrected with the slope
-     **/
-    correct_with_slope_qs_smg(
-            ppr,
-            pba,
-            ppt,
-            *tau_ini,
-            tau_end,
-            tau_array,
-            slope_array,
-            approx_array,
-            size_array
-            );
-
-    free(slope_array);
-
-    double * tau_scheme;
-    int * approx_scheme;
-    int size_scheme = size_array;
-
-    class_alloc(tau_scheme,size_scheme*sizeof(double),ppt->error_message);
-    class_alloc(approx_scheme,size_scheme*sizeof(int),ppt->error_message);
-
-    /**
-     * Input: arrays of time and approximation after correcting with the slope
-     *   (there is the possibility that the same number in approx_array is repeated)
-     * Output: shortened arrays of time and approximation
-     **/
-    shorten_second_qs_smg(
-            tau_array,
-            approx_array,
-            size_array,
-            tau_scheme,
-            approx_scheme,
-            &size_scheme
-            );
-
-    free(tau_array);
-    free(approx_array);
-
-    /**
-     * Input: real approx_scheme and tau_scheme
-     * Output: approx scheme (ppw->tau_scheme_qs_smg) adjusted to fit the implemented one
-     **/
-    fit_real_scheme_qs_smg(
-            tau_end,
-            approx_scheme,
-            tau_scheme,
-            size_scheme,
-            ppw->tau_scheme_qs_smg
-            );
-
-    free(tau_scheme);
-    free(approx_scheme);
-
-    //   // DEBUG: Initial and final times
-    //   printf("6 - Interval tau       = {%.1e, %.1e}\n", *tau_ini, tau_end);
-    //   printf("7 - k mode             = {%.1e}\n", k);
-
+    class_call_except(fit_real_scheme_qs_smg(tau_end, approx_sample, tau_sample,
+                                           size_scheme, schedule),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
+    free(states);
+    free(samples);
   }
+
+  /* Only publish a complete schedule. The caller frees it after building intervals. */
+  class_alloc(ppw->tau_scheme_qs_smg, sizeof(schedule), ppt->error_message);
+  memcpy(ppw->tau_scheme_qs_smg, schedule, sizeof(schedule));
 
   return _SUCCESS_;
 }
@@ -1147,26 +1040,26 @@ int perturbations_qs_functions_at_tau_and_k_qs_smg(
 
   class_alloc(pvecback,pba->bg_size*sizeof(double),ppt->error_message);
 
-  class_call(background_at_tau(pba,
+  class_call_except(background_at_tau(pba,
                                tau,
                                normal_info,
                                inter_normal,
                                &first_index_back,
                                pvecback),
              pba->error_message,
-             ppt->error_message);
+             ppt->error_message, free(pvecback));
 
-  class_call(background_tau_of_z(pba,
+  class_call_except(background_tau_of_z(pba,
                                 ppr->z_fd_qs_smg,
                                 &tau_fd),
             pba->error_message,
-            ppt->error_message);
+            ppt->error_message, free(pvecback));
 
   double delM2, M2, kin, bra, ten, run, beh;
   double res, cD, cK, cB, cH;
   double c0, c1, c2, c3, c4, c5, c6, c7, c8;
   double c9, c10, c11, c12, c13, c14, c15, c16;
-  double c9_p, c10_p, c12_p, c13_p;
+  double c0_p, c9_p, c10_p, c12_p, c13_p;
   double res_p, cD_p, cB_p, cH_p;
   double x_prime_qs_smg_num, x_prime_qs_smg_den;
   double a, H, rho_tot, p_tot, rho_smg, p_smg, rho_r;
@@ -1180,30 +1073,38 @@ int perturbations_qs_functions_at_tau_and_k_qs_smg(
   rho_smg = pvecback[pba->index_bg_rho_smg];
   p_smg = pvecback[pba->index_bg_p_smg];
 
-  class_call(
+  class_call_except(
           get_gravity_coefficients_smg(
                   pba, ppt, pvecback,
                   &delM2, &M2, &kin, &bra, &ten, &run, &beh, &res,
                   &cD, &cK, &cB, &cH, &c0, &c1, &c2, &c3,
                   &c4, &c5, &c6, &c7, &c8, &c9, &c10, &c11,
                   &c12, &c13, &c14, &c15, &c16, &res_p, &cD_p, &cB_p,
-                  &cH_p, &c9_p, &c10_p, &c12_p, &c13_p
+                  &cH_p, &c0_p, &c9_p, &c10_p, &c12_p, &c13_p
                   ),
           ppt->error_message,
-          ppt->error_message);
+          ppt->error_message, free(pvecback));
 
 
-  mass2_qs = -(c12 + c13*k2*pow(a*H,-2))/cD;
+  mass2_qs = - (
+    c12 + (c13 + 2.*c0*cH)*k2*pow(a*H,-2)
+  )/cD;
 
-  mass2_qs_p =
-    -(
-      +c12_p - c12*cD_p/cD
-      + (c13_p - c13*cD_p/cD + (rho_tot + rho_smg + 3.*p_tot + 3.*p_smg)*c13*a/H)*pow(a*H,-2)*k2
-    )/cD;
+  mass2_qs_p = (
+    - c12_p
+    + c12*cD_p/cD
+    + (
+      - 2.*cH*c0_p
+      - c13_p
+      + (c13 + 2.*c0*cH)*cD_p/cD
+      - 2.*c0*cH_p
+      - (c13 + 2.*c0*cH)*(rho_tot + rho_smg + 3.*p_tot + 3.*p_smg)*a/H
+    )*k2*pow(a*H,-2)
+  )/cD;
 
   rad2_qs = 3.*mass2_qs*pow(H,4)*pow(rho_r,-2)*pow(a*H,2)/k2;
 
-  friction_qs = -(c11 - c3*k2*pow(a*H,-2))/cD;
+  friction_qs = - c11/cD;
 
   slope_qs = -1./4.*(1. - 2.*friction_qs + 3.*(p_tot + p_smg)/(rho_tot + rho_smg) - mass2_qs_p/mass2_qs/a/H);
 
@@ -1330,18 +1231,21 @@ int get_x_x_prime_qs_smg(
                          ){
 
   double k2 = k*k;
-  double rho_r, p_tot, p_smg;
+  double rho_r, rho_tot, rho_smg, p_tot, p_smg;
   double a, H, delM2, M2, kin, bra, ten, run, beh;
   double res, cD, cK, cB, cH;
   double c0, c1, c2, c3, c4, c5, c6, c7, c8;
   double c9, c10, c11, c12, c13, c14, c15, c16;
-  double c9_p, c10_p, c12_p, c13_p;
+  double c0_p, c9_p, c10_p, c12_p, c13_p;
   double res_p, cD_p, cB_p, cH_p;
+  double x_qs_smg_num, x_qs_smg_den;
   double x_prime_qs_smg_num, x_prime_qs_smg_den;
 
   a = ppw->pvecback[pba->index_bg_a];
   H = ppw->pvecback[pba->index_bg_H];
   rho_r = ppw->pvecback[pba->index_bg_rho_g] + ppw->pvecback[pba->index_bg_rho_ur];
+  rho_tot = ppw->pvecback[pba->index_bg_rho_tot_wo_smg];
+  rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
   p_tot = ppw->pvecback[pba->index_bg_p_tot_wo_smg];
   p_smg = ppw->pvecback[pba->index_bg_p_smg];
 
@@ -1352,7 +1256,7 @@ int get_x_x_prime_qs_smg(
                   &cD, &cK, &cB, &cH, &c0, &c1, &c2, &c3,
                   &c4, &c5, &c6, &c7, &c8, &c9, &c10, &c11,
                   &c12, &c13, &c14, &c15, &c16, &res_p, &cD_p, &cB_p,
-                  &cH_p, &c9_p, &c10_p, &c12_p, &c13_p
+                  &cH_p, &c0_p, &c9_p, &c10_p, &c12_p, &c13_p
                   ),
           ppt->error_message,
           ppt->error_message);
@@ -1360,33 +1264,30 @@ int get_x_x_prime_qs_smg(
   /* This is the expression for the scalar field in the quasi static approximation */
   if (ppt->get_h_from_trace == _TRUE_) {
     /* Scalar field in QS with h' */
-    *x_qs_smg =
-      +1./res*(
-        -9./2.*cB*pow(a,2)*ppw->delta_p/M2
-        + c10*k2*ppw->pvecmetric[ppw->index_mt_eta]
-        + (c9*pow(a*H,2) - 1./3.*cH*k2)*ppw->pvecmetric[ppw->index_mt_h_prime]/a/H
-        + 2./3.*cH*pow(k2,2)*ppw->pvecmetric[ppw->index_mt_alpha]/a/H
-      )/(c13*k2 + c12*pow(a*H,2));
+    x_qs_smg_num =
+      - 9./2.*cB*pow(H,-2)*ppw->delta_p/M2
+      + c10*k2*pow(a*H,-2)*ppw->pvecmetric[ppw->index_mt_eta]
+      + 3.*cH*pow(H,-3)*pow(a,-1)*ppw->rho_plus_p_theta/M2
+      + c9*pow(a*H,-1)*ppw->pvecmetric[ppw->index_mt_h_prime];
+    
+    x_qs_smg_den = c12*res + (c13 + 2.*c0*cH)*pow(H,-2)*k2*res*pow(a,-2);
+
   }
   else {
     /* Scalar field in QS without h' */
-    *x_qs_smg =
-      1./res*(
-        +k2*(
-          +4.*(1. + beh)*cH*k2
-          - 3.*pow(a*H,2)*((2. - bra)*c10 + 4.*(1. + beh)*c9)
-        )*ppw->pvecmetric[ppw->index_mt_eta]
-        - 2.*(2. - bra)*cH*H*pow(k2,2)*a*ppw->pvecmetric[ppw->index_mt_alpha]
-        + 6.*(
-          +(cH*k2 - 3.*c9*pow(a*H,2))*ppw->delta_rho
-          + 9./4.*cB*(2. - bra)*pow(a*H,2)*ppw->delta_p
-        )*pow(a,2)/M2
-      )/(
-        +4.*c15*cH*pow(k2,2)
-        - k2*pow(a*H,2)*(3.*c13*(2. - bra) + 12.*c15*c9 - 4.*c16*cH)
-        - 3.*pow(a*H,4)*(c12*(2. - bra) + 4.*c16*c9)
-      );
+    x_qs_smg_num =
+      + ((c4*c9 + c12*cD)*(-1.)/4.*c9*pow(H,-2)*pow(M2,-1) + (4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*(-1.)/8.*c9*pow(H,-4)*k2*pow(M2,-1)*pow(a,-2))*ppw->delta_rho
+      + (-1.)/2.*c14*c9*cD*cH*pow(H,-4)*k2*pow(M2,-1)*ppw->rho_plus_p_shear*pow(a,-2)
+      + (ppw->rho_plus_p_theta_r + 4.*H*ppw->delta_rho_r*a)*1./4.*c14*c9*cB*cD*pow(H,-3)*pow(M2,-1)*pow(a,-1)
+      + (((-2.)*c10 + bra*c10 + (-4.)*c9 + (-4.)*beh*c9)*(4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./48.*pow(H,-4)*pow(k2,2)*pow(a,-4) + (4.*c14*c9*cD*H*M2*c10_p + (-4.)*c10*c14*cD*H*M2*c9_p + (-4.)*c10*c14*cB*cD*rho_r*a + 2.*c10*c14*c9*cD*rho_tot*M2*a + 2.*c10*c14*c9*cD*rho_smg*M2*a + (-4.)*c10*c14*c2*c9*pow(H,2)*M2*a + (-2.)*c10*c4*c9*pow(H,2)*M2*a + bra*c10*c4*c9*pow(H,2)*M2*a + 8.*c1*c14*pow(c9,2)*pow(H,2)*M2*a + (-4.)*c4*pow(c9,2)*pow(H,2)*M2*a + (-4.)*beh*c4*pow(c9,2)*pow(H,2)*M2*a + (-2.)*c10*c12*cD*pow(H,2)*M2*a + bra*c10*c12*cD*pow(H,2)*M2*a + (-4.)*c12*c9*cD*pow(H,2)*M2*a + (-4.)*beh*c12*c9*cD*pow(H,2)*M2*a + 6.*c10*c14*c9*cD*M2*p_tot*a + 6.*c10*c14*c9*cD*M2*p_smg*a)*1./24.*pow(H,-4)*k2*pow(M2,-1)*pow(a,-3))*ppw->pvecmetric[ppw->index_mt_eta]
+      + (((-24.)*c5*c9*cB + 12.*bra*c5*c9*cB + 36.*c3*c9*pow(cB,2) + (-18.)*bra*c3*c9*pow(cB,2) + (-12.)*c13*cB*cD + 6.*bra*c13*cB*cD + (-6.)*c10*pow(cB,2)*cD + 3.*bra*c10*pow(cB,2)*cD + (-16.)*c14*c9*cD*cH + (-24.)*c0*cB*cD*cH + 12.*bra*c0*cB*cD*cH)*(-1.)/32.*pow(H,-4)*k2*pow(M2,-1)*pow(a,-2) + (4.*c14*cB*cD*H*M2*c9_p + (-4.)*c14*c9*cD*H*M2*cB_p + 4.*c14*pow(cB,2)*cD*rho_r*a + (-2.)*c14*c9*cB*cD*rho_tot*M2*a + (-2.)*c14*c9*cB*cD*rho_smg*M2*a + 4.*c14*c2*c9*cB*pow(H,2)*M2*a + 2.*c4*c9*cB*pow(H,2)*M2*a + (-1.)*bra*c4*c9*cB*pow(H,2)*M2*a + 2.*c12*cB*cD*pow(H,2)*M2*a + (-1.)*bra*c12*cB*cD*pow(H,2)*M2*a + (-8.)*c14*c9*cB*cD*pow(H,2)*M2*a + 4.*run*c14*c9*cB*cD*pow(H,2)*M2*a + (-8.)*c14*pow(c9,2)*cK*pow(H,2)*M2*a + (-6.)*c14*c9*cB*cD*M2*p_tot*a + (-6.)*c14*c9*cB*cD*M2*p_smg*a)*3./16.*pow(H,-4)*pow(M2,-2)*pow(a,-1))*ppw->delta_p
+      + (((-2.) + bra)*(4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./16.*cH*pow(H,-5)*k2*pow(M2,-1)*pow(a,-3) + (4.*c14*cD*cH*H*M2*c9_p + (-4.)*c14*c9*cD*H*M2*cH_p + 4.*c14*cB*cD*cH*rho_r*a + (-4.)*c14*c9*cD*cH*rho_tot*M2*a + (-4.)*c14*c9*cD*cH*rho_smg*M2*a + 12.*c14*c3*pow(c9,2)*pow(H,2)*M2*a + (-2.)*c10*c14*c9*cD*pow(H,2)*M2*a + 4.*c14*c2*c9*cH*pow(H,2)*M2*a + 2.*c4*c9*cH*pow(H,2)*M2*a + (-1.)*bra*c4*c9*cH*pow(H,2)*M2*a + 2.*c12*cD*cH*pow(H,2)*M2*a + (-1.)*bra*c12*cD*cH*pow(H,2)*M2*a + 8.*c14*c9*cD*cH*pow(H,2)*M2*a + 4.*run*c14*c9*cD*cH*pow(H,2)*M2*a + (-12.)*c14*c9*cD*cH*M2*p_tot*a + (-12.)*c14*c9*cD*cH*M2*p_smg*a)*(-1.)/8.*pow(H,-5)*pow(M2,-2)*pow(a,-2))*ppw->rho_plus_p_theta;
+
+    x_qs_smg_den = ((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*(4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./48.*pow(H,-4)*pow(k2,2)*res*pow(a,-4) + (4.*c12*c14*c9*cD*H*M2*res_p + 4.*c14*c9*cD*H*M2*c12_p*res + (-4.)*c12*c14*cD*H*M2*c9_p*res + (-4.)*c12*c14*cB*cD*rho_r*res*a + (-2.)*c12*c14*c9*cD*rho_tot*M2*res*a + (-2.)*c12*c14*c9*cD*rho_smg*M2*res*a + (-4.)*c12*c14*c2*c9*pow(H,2)*M2*res*a + (-2.)*c12*c4*c9*pow(H,2)*M2*res*a + bra*c12*c4*c9*pow(H,2)*M2*res*a + (-4.)*c16*c4*pow(c9,2)*pow(H,2)*M2*res*a + 4.*c14*c6*pow(c9,2)*pow(H,2)*M2*res*a + (-2.)*pow(c12,2)*cD*pow(H,2)*M2*res*a + bra*pow(c12,2)*cD*pow(H,2)*M2*res*a + (-4.)*c12*c16*c9*cD*pow(H,2)*M2*res*a + (-6.)*c12*c14*c9*cD*M2*p_tot*res*a + (-6.)*c12*c14*c9*cD*M2*p_smg*res*a)*1./24.*pow(H,-2)*pow(M2,-1)*pow(a,-1) + (8.*c13*c14*c9*cD*H*M2*res_p + 16.*c0*c14*c9*cD*cH*H*M2*res_p + 16.*c14*c9*cD*cH*H*M2*c0_p*res + 8.*c14*c9*cD*H*M2*c13_p*res + (-8.)*c13*c14*cD*H*M2*c9_p*res + (-16.)*c0*c14*cD*cH*H*M2*c9_p*res + 16.*c0*c14*c9*cD*H*M2*cH_p*res + (-8.)*c13*c14*cB*cD*rho_r*res*a + (-16.)*c0*c14*cB*cD*cH*rho_r*res*a + 4.*c13*c14*c9*cD*rho_tot*M2*res*a + 8.*c0*c14*c9*cD*cH*rho_tot*M2*res*a + 4.*c13*c14*c9*cD*rho_smg*M2*res*a + 8.*c0*c14*c9*cD*cH*rho_smg*M2*res*a + (-8.)*c13*c14*c2*c9*pow(H,2)*M2*res*a + (-4.)*c13*c4*c9*pow(H,2)*M2*res*a + 2.*bra*c13*c4*c9*pow(H,2)*M2*res*a + (-8.)*c12*c5*c9*pow(H,2)*M2*res*a + 4.*bra*c12*c5*c9*pow(H,2)*M2*res*a + (-48.)*c0*c14*c3*pow(c9,2)*pow(H,2)*M2*res*a + (-8.)*c15*c4*pow(c9,2)*pow(H,2)*M2*res*a + (-16.)*c16*c5*pow(c9,2)*pow(H,2)*M2*res*a + 8.*c14*c7*pow(c9,2)*pow(H,2)*M2*res*a + 12.*c12*c3*c9*cB*pow(H,2)*M2*res*a + (-6.)*bra*c12*c3*c9*cB*pow(H,2)*M2*res*a + 24.*c16*c3*pow(c9,2)*cB*pow(H,2)*M2*res*a + (-8.)*c12*c13*cD*pow(H,2)*M2*res*a + 4.*bra*c12*c13*cD*pow(H,2)*M2*res*a + 8.*c0*c10*c14*c9*cD*pow(H,2)*M2*res*a + (-8.)*c12*c15*c9*cD*pow(H,2)*M2*res*a + (-8.)*c13*c16*c9*cD*pow(H,2)*M2*res*a + (-2.)*c10*c12*cB*cD*pow(H,2)*M2*res*a + bra*c10*c12*cB*cD*pow(H,2)*M2*res*a + (-4.)*c10*c16*c9*cB*cD*pow(H,2)*M2*res*a + (-16.)*c0*c14*c2*c9*cH*pow(H,2)*M2*res*a + (-8.)*c0*c4*c9*cH*pow(H,2)*M2*res*a + 4.*bra*c0*c4*c9*cH*pow(H,2)*M2*res*a + (-16.)*c0*c12*cD*cH*pow(H,2)*M2*res*a + 8.*bra*c0*c12*cD*cH*pow(H,2)*M2*res*a + (-16.)*c0*c16*c9*cD*cH*pow(H,2)*M2*res*a + 12.*c13*c14*c9*cD*M2*p_tot*res*a + 24.*c0*c14*c9*cD*cH*M2*p_tot*res*a + 12.*c13*c14*c9*cD*M2*p_smg*res*a + 24.*c0*c14*c9*cD*cH*M2*p_smg*res*a)*1./48.*pow(H,-4)*k2*pow(M2,-1)*pow(a,-3);
+
   }
+
+  *x_qs_smg = x_qs_smg_num/x_qs_smg_den;
 
   /* scalar field derivative equation
    * In order to estimate it we followed this procedure:
@@ -1399,146 +1300,19 @@ int get_x_x_prime_qs_smg(
 
   if (ppt->get_h_from_trace == _TRUE_) {
   /* Numerator of the scalar field derivative in QS with h' */
-  x_prime_qs_smg_num =
-    +3.*(
-      +3.*(2.*c9*cK - cB*cD*(2. + run) - cD*(cB*res_p/res - cB_p)/a/H)
-      - 2.*cH*cK*pow(a*H,-2)*k2
-    )*ppw->delta_rho_r*a/H/M2
-    + 9.*(
-      +2.*cD*(cH*res_p/res - cH_p)/a/H + 6.*c3*c9
-      - cD*(cB + c10) + 3.*cD*cH*(1. + 2./3.*run - (p_tot + p_smg)*pow(H,-2))
-      - 2.*c3*cH*k2*pow(a*H,-2)
-    )*pow(H,-2)*ppw->rho_plus_p_theta_r/M2
-    + 18.*cD*cH*pow(a*H,-2)*k2*ppw->rho_plus_p_shear*a/H/M2
-    + 4.*k2*pow(a*H,-2)*(
-      +cH*(c1 - cD - ten*cD)*k2*pow(a*H,-2)
-      - 3./2.*(2.*c1*c9 - (c10*cD*res_p/res - cD*c10_p)/a/H)
-    )*a*H*ppw->pvecmetric[ppw->index_mt_eta]
-    + 3.*(
-      +2.*cD*(c9*res_p/res - c9_p)/a/H - 2.*c2*c9 + c9*cD
-      - cD*(2.*cB*rho_r/M2 - 3.*c9*(p_tot + p_smg))*pow(H,-2)
-      + 2./3.*cH*(c2 + 2.*cD + run*cD)*k2*pow(a*H,-2)
-    )*ppw->pvecmetric[ppw->index_mt_h_prime]
-    + 6.*a*H*res*(
-      +c6*c9 + cD*(c12_p/a/H - c12 - 3.*c12*(p_tot + p_smg)*pow(H,-2))
-      - (
-        +cD*(2.*c0*cH*res_p/res - c13_p - 2.*c0*cH_p)/a/H
-        + c9*(6.*c0*c3 - c7) - c0*c10*cD + c6*cH/3.
-        + 3.*c0*cD*cH*(1. + 2./3.*run - (p_tot + p_smg)*pow(H,-2))
-      )*k2*pow(a*H,-2)
-      + 1./3.*cH*(6.*c0*c3 - c7 + 2.*c8*cD)*pow(k2,2)*pow(a*H,-4)
-    )*(*x_qs_smg);
+  x_prime_qs_smg_num = (-3.)*cD*cH*pow(H,-3)*k2*pow(M2,-1)*ppw->rho_plus_p_shear*res*pow(a,-1) + (ppw->rho_plus_p_theta_r + 4.*H*ppw->delta_rho_r*a)*3./2.*cB*cD*pow(H,-2)*pow(M2,-1)*res + (c10*cD*res_p + (-1.)*cD*c10_p*res + (-2.)*c1*c9*H*res*a)*(-1.)*pow(H,-2)*k2*ppw->pvecmetric[ppw->index_mt_eta]*pow(a,-2) + ((-2.)*cD*cH*H*res_p + 2.*cD*H*cH_p*res + cD*cH*rho_tot*res*a + cD*cH*rho_smg*res*a + (-6.)*c3*c9*pow(H,2)*res*a + c10*cD*pow(H,2)*res*a + (-4.)*cD*cH*pow(H,2)*res*a + (-2.)*run*cD*cH*pow(H,2)*res*a + 3.*cD*cH*p_tot*res*a + 3.*cD*cH*p_smg*res*a)*3./2.*pow(H,-4)*pow(M2,-1)*ppw->rho_plus_p_theta*pow(a,-1) + ((-2.)*c9*cD*H*M2*res_p + 2.*cD*H*M2*c9_p*res + 2.*cB*cD*rho_r*res*a + (-1.)*c9*cD*rho_tot*M2*res*a + (-1.)*c9*cD*rho_smg*M2*res*a + 2.*c2*c9*pow(H,2)*M2*res*a + (-3.)*c9*cD*M2*p_tot*res*a + (-3.)*c9*cD*M2*p_smg*res*a)*1./2.*pow(H,-2)*pow(M2,-1)*ppw->pvecmetric[ppw->index_mt_h_prime]*pow(a,-1) + ((2.*cD*cH*c0_p + cD*c13_p + 2.*c0*cD*cH_p + (-6.)*c0*c3*c9*H*a + c7*c9*H*a + c0*c10*cD*H*a)*(-1.)*pow(H,-2)*k2*pow(res,2)*pow(a,-2) + (cD*H*c12_p + (-1.)*c12*cD*rho_tot*a + (-1.)*c12*cD*rho_smg*a + c6*c9*pow(H,2)*a + (-3.)*c12*cD*p_tot*a + (-3.)*c12*cD*p_smg*a)*(-1.)*pow(H,-1)*pow(res,2))*ppw->pvecmetric[ppw->index_mt_x_smg] + (3.*cD*cH*pow(H,-3)*k2*pow(M2,-1)*res*pow(a,-1) + (cB*cD*res_p + (-1.)*cD*cB_p*res + (-2.)*cB*cD*H*res*a + run*cB*cD*H*res*a + (-2.)*c9*cK*H*res*a)*9./2.*pow(H,-2)*pow(M2,-1))*ppw->delta_p;
 
   /* Denominator of the scalar field derivative in QS with h' */
-  x_prime_qs_smg_den =
-    -6.*res*(
-      +c4*c9 + c12*cD
-      - k2*(
-        + 6.*cB*cD*(cH*res_p/res - cH_p)/a/H
-        - 12.*c9*(c5 - 3./2.*c3*cB)
-        - 3.*cD*(c10*cB + 2.*c13)
-        + 2.*c4*cH
-        + 3.*cB*cD*cH*(3. + 2.*run)
-        - 9.*cB*cD*cH*(p_tot + p_smg)*pow(H,-2)
-      )/6.*pow(a*H,-2)
-      - cH*pow(k2,2)*(2.*c5 - 3.*c3*cB + 2.*cD*cH)/3.*pow(a*H,-4)
-    );
+  x_prime_qs_smg_den = (c4*c9 + c12*cD)*pow(res,2) + (4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./2.*pow(H,-2)*k2*pow(res,2)*pow(a,-2);
+
   }
   else {
     /* Numerator of the scalar field derivative in QS without h' */
-    x_prime_qs_smg_num =
-      - 18.*(2. - bra)*cD*cH*pow(H,-3)*k2*ppw->rho_plus_p_shear/a/M2
-      + (2. - bra)*(
-        +6.*cH*cK*pow(H,-3)*k2/a
-        + 9.*(
-          + cD*(cB*res_p - cB_p*res)
-          + ((2. + run)*cB*cD - 2.*c9*cK)*H*res*a
-        )*pow(H,-2)/res
-      )*ppw->delta_rho_r/M2
-      + 9.*(2. - bra)*(
-        + 2.*c3*cH*pow(H,-4)*pow(a,-2)*k2
-        - (
-          + 2.*cD*H*(cH*res_p - cH_p*res)/a/res
-          + (6.*c3*c9 - c10*cD - cB*cD + 3.*cD*cH + 2.*run*cD*cH)*pow(H,2)
-          - 3.*cD*cH*(p_tot + p_smg)
-        )*pow(H,-4)
-      )/M2*ppw->rho_plus_p_theta_r
-      - (
-        + 12.*(c2 + 2.*cD + run*cD)*cH*pow(H,-3)*k2/a
-        + 18.*(
-          + 2.*cD*H*(c9*res_p/res - c9_p)
-          - 2.*cB*cD*rho_r*a/M2
-          + c9*(cD - 2.*c2)*pow(H,2)*a
-          + 3.*c9*cD*(p_tot + p_smg)*a
-        )*pow(H,-3)
-      )/M2*ppw->delta_rho
-      + (
-        + 4.*cH*(
-          + (2. - bra)*(cD + ten*cD - c1)
-          - 2.*(c2 + 2.*cD + run*cD)*(1. + beh)
-        )*pow(k2,2)*pow(a*H,-3)
-        - 6.*(
-          + (2. - bra)*(cD*(c10*res_p/res - c10_p)/a/H - 2.*c1*c9)
-          + 2.*(1. + beh)*(
-            + 2.*cD*(c9*res_p/res - c9_p)/a/H
-            + c9*(cD - 2.*c2)
-            - 2.*cB*cD*rho_r*pow(H,-2)/M2
-            + 3.*c9*cD*(p_tot + p_smg)*pow(H,-2)
-          )
-        )*k2/a/H
-      )*ppw->pvecmetric[ppw->index_mt_eta]
-      + (
-        + (
-          - (2. - bra)*(6.*c0*c3 - c7 + 2.*c8*cD)
-          + 4.*c15*(c2 + 2.*cD + run*cD)
-        )*2.*cH*pow(k2,2)*res*pow(a*H,-3)
-        + 6.*(
-          + cD*H*(
-            + 4.*c16*c9*res_p/res
-            - c12_p*(2. - bra)
-            - 4.*c16*c9_p
-          )/a
-          - 4.*c16*cB*cD*rho_r/M2
-          - 4.*c16*c2*c9*pow(H,2)
-          - c6*c9*(2. - bra)*pow(H,2)
-          + cD*((2. - bra)*c12 + 2.*c16*c9)*(pow(H,2) + 3.*(p_tot + p_smg))
-        )*res*a/H
-        + 2.*(
-          + 12.*cD*c15*(c9*res_p/res - c9_p)/H/a
-          - 12.*c15*cB*cD*rho_r/M2*pow(H,-2)
-          + 2.*(
-            + 3.*c15*c9*(cD - 2.*c2)
-            + 2.*cH*c16*(c2 + 2.*cD + run*cD)
-          )
-          + (2. - bra)*(
-            - 3.*cD*(2.*c0*cH_p - 2.*c0*cH*res_p/res + c13_p)/a/H
-            + 18.*c0*c3*c9 - 3.*c7*c9
-            - 3.*c0*c10*cD + c6*cH
-            + 6.*(3./2. + run)*c0*cD*cH
-          )
-          - 9.*cD*((2. - bra)*c0*cH - 2.*c15*c9)*(p_tot + p_smg)*pow(H,-2)
-        )*res*k2/a/H
-      )*(*x_qs_smg);
+    x_prime_qs_smg_num = (((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*(-1.)/2.*cD*cH*pow(H,-5)*pow(k2,2)*pow(M2,-1)*res*pow(a,-3) + ((-2.)*c12 + bra*c12 + (-4.)*c16*c9)*(-1.)/2.*cD*cH*pow(H,-3)*k2*pow(M2,-1)*res*pow(a,-1))*ppw->rho_plus_p_shear + ((-2.)*c12 + bra*c12 + (-4.)*c16*c9)*(ppw->rho_plus_p_theta_r + 4.*H*ppw->delta_rho_r*a)*1./4.*cB*cD*pow(H,-2)*pow(M2,-1)*res + ((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*(ppw->rho_plus_p_theta_r + 4.*H*ppw->delta_rho_r*a)*1./4.*cB*cD*pow(H,-4)*k2*pow(M2,-1)*res*pow(a,-2) + (((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*1./2.*cD*cH*pow(H,-5)*pow(k2,2)*pow(M2,-1)*res*pow(a,-3) + ((-6.)*c13*cB*cD*H*M2*res_p + 3.*bra*c13*cB*cD*H*M2*res_p + (-12.)*c0*cB*cD*cH*H*M2*res_p + 6.*bra*c0*cB*cD*cH*H*M2*res_p + (-12.)*cB*cD*cH*H*M2*c0_p*res + 6.*bra*cB*cD*cH*H*M2*c0_p*res + (-6.)*cB*cD*H*M2*c13_p*res + 3.*bra*cB*cD*H*M2*c13_p*res + (-12.)*c15*cB*cD*H*M2*c9_p*res + 6.*c13*cD*H*M2*cB_p*res + (-3.)*bra*c13*cD*H*M2*cB_p*res + 12.*c15*c9*cD*H*M2*cB_p*res + 12.*c0*cD*cH*H*M2*cB_p*res + (-6.)*bra*c0*cD*cH*H*M2*cB_p*res + (-12.)*c0*cB*cD*H*M2*cH_p*res + 6.*bra*c0*cB*cD*H*M2*cH_p*res + (-12.)*c15*pow(cB,2)*cD*rho_r*res*a + 6.*c15*c9*cB*cD*rho_tot*M2*res*a + 6.*c15*c9*cB*cD*rho_smg*M2*res*a + (-12.)*c15*c2*c9*cB*pow(H,2)*M2*res*a + 36.*c0*c3*c9*cB*pow(H,2)*M2*res*a + (-18.)*bra*c0*c3*c9*cB*pow(H,2)*M2*res*a + (-6.)*c7*c9*cB*pow(H,2)*M2*res*a + 3.*bra*c7*c9*cB*pow(H,2)*M2*res*a + (-6.)*c0*c10*cB*cD*pow(H,2)*M2*res*a + 3.*bra*c0*c10*cB*cD*pow(H,2)*M2*res*a + 12.*c13*cB*cD*pow(H,2)*M2*res*a + (-6.)*bra*c13*cB*cD*pow(H,2)*M2*res*a + (-6.)*run*c13*cB*cD*pow(H,2)*M2*res*a + 3.*bra*run*c13*cB*cD*pow(H,2)*M2*res*a + 24.*c15*c9*cB*cD*pow(H,2)*M2*res*a + (-12.)*run*c15*c9*cB*cD*pow(H,2)*M2*res*a + (-4.)*c12*cD*cH*pow(H,2)*M2*res*a + 2.*bra*c12*cD*cH*pow(H,2)*M2*res*a + (-8.)*c16*c9*cD*cH*pow(H,2)*M2*res*a + 24.*c0*cB*cD*cH*pow(H,2)*M2*res*a + (-12.)*bra*c0*cB*cD*cH*pow(H,2)*M2*res*a + (-12.)*run*c0*cB*cD*cH*pow(H,2)*M2*res*a + 6.*bra*run*c0*cB*cD*cH*pow(H,2)*M2*res*a + 12.*c13*c9*cK*pow(H,2)*M2*res*a + (-6.)*bra*c13*c9*cK*pow(H,2)*M2*res*a + 24.*c15*pow(c9,2)*cK*pow(H,2)*M2*res*a + 24.*c0*c9*cH*cK*pow(H,2)*M2*res*a + (-12.)*bra*c0*c9*cH*cK*pow(H,2)*M2*res*a + 18.*c15*c9*cB*cD*M2*p_tot*res*a + 18.*c15*c9*cB*cD*M2*p_smg*res*a)*1./4.*pow(H,-5)*k2*pow(M2,-2)*pow(a,-2) + ((-2.)*c12*cB*cD*H*M2*res_p + bra*c12*cB*cD*H*M2*res_p + (-2.)*cB*cD*H*M2*c12_p*res + bra*cB*cD*H*M2*c12_p*res + (-4.)*c16*cB*cD*H*M2*c9_p*res + 2.*c12*cD*H*M2*cB_p*res + (-1.)*bra*c12*cD*H*M2*cB_p*res + 4.*c16*c9*cD*H*M2*cB_p*res + (-4.)*c16*pow(cB,2)*cD*rho_r*res*a + 2.*c12*cB*cD*rho_tot*M2*res*a + (-1.)*bra*c12*cB*cD*rho_tot*M2*res*a + 2.*c16*c9*cB*cD*rho_tot*M2*res*a + 2.*c12*cB*cD*rho_smg*M2*res*a + (-1.)*bra*c12*cB*cD*rho_smg*M2*res*a + 2.*c16*c9*cB*cD*rho_smg*M2*res*a + (-4.)*c16*c2*c9*cB*pow(H,2)*M2*res*a + (-2.)*c6*c9*cB*pow(H,2)*M2*res*a + bra*c6*c9*cB*pow(H,2)*M2*res*a + 4.*c12*cB*cD*pow(H,2)*M2*res*a + (-2.)*bra*c12*cB*cD*pow(H,2)*M2*res*a + (-2.)*run*c12*cB*cD*pow(H,2)*M2*res*a + bra*run*c12*cB*cD*pow(H,2)*M2*res*a + 8.*c16*c9*cB*cD*pow(H,2)*M2*res*a + (-4.)*run*c16*c9*cB*cD*pow(H,2)*M2*res*a + 4.*c12*c9*cK*pow(H,2)*M2*res*a + (-2.)*bra*c12*c9*cK*pow(H,2)*M2*res*a + 8.*c16*pow(c9,2)*cK*pow(H,2)*M2*res*a + 6.*c12*cB*cD*M2*p_tot*res*a + (-3.)*bra*c12*cB*cD*M2*p_tot*res*a + 6.*c16*c9*cB*cD*M2*p_tot*res*a + 6.*c12*cB*cD*M2*p_smg*res*a + (-3.)*bra*c12*cB*cD*M2*p_smg*res*a + 6.*c16*c9*cB*cD*M2*p_smg*res*a)*3./4.*pow(H,-3)*pow(M2,-2))*ppw->delta_p + ((2.*c12*c9*cD*H*M2*res_p + 2.*c9*cD*H*M2*c12_p*res + (-2.)*c12*cD*H*M2*c9_p*res + (-2.)*c12*cB*cD*rho_r*res*a + (-1.)*c12*c9*cD*rho_tot*M2*res*a + (-1.)*c12*c9*cD*rho_smg*M2*res*a + (-2.)*c12*c2*c9*pow(H,2)*M2*res*a + 2.*c6*pow(c9,2)*pow(H,2)*M2*res*a + (-3.)*c12*c9*cD*M2*p_tot*res*a + (-3.)*c12*c9*cD*M2*p_smg*res*a)*1./2.*pow(H,-3)*pow(M2,-2) + (2.*c13*c9*cD*H*M2*res_p + 4.*c0*c9*cD*cH*H*M2*res_p + 4.*c9*cD*cH*H*M2*c0_p*res + 2.*c9*cD*H*M2*c13_p*res + (-2.)*c13*cD*H*M2*c9_p*res + (-4.)*c0*cD*cH*H*M2*c9_p*res + 4.*c0*c9*cD*H*M2*cH_p*res + (-2.)*c13*cB*cD*rho_r*res*a + (-4.)*c0*cB*cD*cH*rho_r*res*a + c13*c9*cD*rho_tot*M2*res*a + 2.*c0*c9*cD*cH*rho_tot*M2*res*a + c13*c9*cD*rho_smg*M2*res*a + 2.*c0*c9*cD*cH*rho_smg*M2*res*a + (-2.)*c13*c2*c9*pow(H,2)*M2*res*a + (-12.)*c0*c3*pow(c9,2)*pow(H,2)*M2*res*a + 2.*c7*pow(c9,2)*pow(H,2)*M2*res*a + 2.*c0*c10*c9*cD*pow(H,2)*M2*res*a + (-4.)*c0*c2*c9*cH*pow(H,2)*M2*res*a + 3.*c13*c9*cD*M2*p_tot*res*a + 6.*c0*c9*cD*cH*M2*p_tot*res*a + 3.*c13*c9*cD*M2*p_smg*res*a + 6.*c0*c9*cD*cH*M2*p_smg*res*a)*1./2.*pow(H,-5)*k2*pow(M2,-2)*pow(a,-2))*ppw->delta_rho + (((-2.)*c10*c12*cD*H*M2*res_p + bra*c10*c12*cD*H*M2*res_p + (-4.)*c12*c9*cD*H*M2*res_p + (-4.)*beh*c12*c9*cD*H*M2*res_p + 2.*c12*cD*H*M2*c10_p*res + (-1.)*bra*c12*cD*H*M2*c10_p*res + 4.*c16*c9*cD*H*M2*c10_p*res + (-2.)*c10*cD*H*M2*c12_p*res + bra*c10*cD*H*M2*c12_p*res + (-4.)*c9*cD*H*M2*c12_p*res + (-4.)*beh*c9*cD*H*M2*c12_p*res + 4.*c12*cD*H*M2*c9_p*res + 4.*beh*c12*cD*H*M2*c9_p*res + (-4.)*c10*c16*cD*H*M2*c9_p*res + 4.*c12*cB*cD*rho_r*res*a + 4.*beh*c12*cB*cD*rho_r*res*a + (-4.)*c10*c16*cB*cD*rho_r*res*a + 2.*c10*c12*cD*rho_tot*M2*res*a + (-1.)*bra*c10*c12*cD*rho_tot*M2*res*a + 2.*c12*c9*cD*rho_tot*M2*res*a + 2.*beh*c12*c9*cD*rho_tot*M2*res*a + 2.*c10*c16*c9*cD*rho_tot*M2*res*a + 2.*c10*c12*cD*rho_smg*M2*res*a + (-1.)*bra*c10*c12*cD*rho_smg*M2*res*a + 2.*c12*c9*cD*rho_smg*M2*res*a + 2.*beh*c12*c9*cD*rho_smg*M2*res*a + 2.*c10*c16*c9*cD*rho_smg*M2*res*a + 4.*c1*c12*c9*pow(H,2)*M2*res*a + (-2.)*bra*c1*c12*c9*pow(H,2)*M2*res*a + 4.*c12*c2*c9*pow(H,2)*M2*res*a + 4.*beh*c12*c2*c9*pow(H,2)*M2*res*a + (-4.)*c10*c16*c2*c9*pow(H,2)*M2*res*a + (-2.)*c10*c6*c9*pow(H,2)*M2*res*a + bra*c10*c6*c9*pow(H,2)*M2*res*a + 8.*c1*c16*pow(c9,2)*pow(H,2)*M2*res*a + (-4.)*c6*pow(c9,2)*pow(H,2)*M2*res*a + (-4.)*beh*c6*pow(c9,2)*pow(H,2)*M2*res*a + 6.*c10*c12*cD*M2*p_tot*res*a + (-3.)*bra*c10*c12*cD*M2*p_tot*res*a + 6.*c12*c9*cD*M2*p_tot*res*a + 6.*beh*c12*c9*cD*M2*p_tot*res*a + 6.*c10*c16*c9*cD*M2*p_tot*res*a + 6.*c10*c12*cD*M2*p_smg*res*a + (-3.)*bra*c10*c12*cD*M2*p_smg*res*a + 6.*c12*c9*cD*M2*p_smg*res*a + 6.*beh*c12*c9*cD*M2*p_smg*res*a + 6.*c10*c16*c9*cD*M2*p_smg*res*a)*(-1.)/6.*pow(H,-3)*k2*pow(M2,-1)*pow(a,-2) + ((-2.)*c10*c13*cD*H*M2*res_p + bra*c10*c13*cD*H*M2*res_p + (-4.)*c13*c9*cD*H*M2*res_p + (-4.)*beh*c13*c9*cD*H*M2*res_p + (-4.)*c0*c10*cD*cH*H*M2*res_p + 2.*bra*c0*c10*cD*cH*H*M2*res_p + (-8.)*c0*c9*cD*cH*H*M2*res_p + (-8.)*beh*c0*c9*cD*cH*H*M2*res_p + (-4.)*c10*cD*cH*H*M2*c0_p*res + 2.*bra*c10*cD*cH*H*M2*c0_p*res + (-8.)*c9*cD*cH*H*M2*c0_p*res + (-8.)*beh*c9*cD*cH*H*M2*c0_p*res + 2.*c13*cD*H*M2*c10_p*res + (-1.)*bra*c13*cD*H*M2*c10_p*res + 4.*c15*c9*cD*H*M2*c10_p*res + 4.*c0*cD*cH*H*M2*c10_p*res + (-2.)*bra*c0*cD*cH*H*M2*c10_p*res + (-2.)*c10*cD*H*M2*c13_p*res + bra*c10*cD*H*M2*c13_p*res + (-4.)*c9*cD*H*M2*c13_p*res + (-4.)*beh*c9*cD*H*M2*c13_p*res + 4.*c13*cD*H*M2*c9_p*res + 4.*beh*c13*cD*H*M2*c9_p*res + (-4.)*c10*c15*cD*H*M2*c9_p*res + 8.*c0*cD*cH*H*M2*c9_p*res + 8.*beh*c0*cD*cH*H*M2*c9_p*res + (-4.)*c0*c10*cD*H*M2*cH_p*res + 2.*bra*c0*c10*cD*H*M2*cH_p*res + (-8.)*c0*c9*cD*H*M2*cH_p*res + (-8.)*beh*c0*c9*cD*H*M2*cH_p*res + 4.*c13*cB*cD*rho_r*res*a + 4.*beh*c13*cB*cD*rho_r*res*a + (-4.)*c10*c15*cB*cD*rho_r*res*a + 8.*c0*cB*cD*cH*rho_r*res*a + 8.*beh*c0*cB*cD*cH*rho_r*res*a + (-2.)*c13*c9*cD*rho_tot*M2*res*a + (-2.)*beh*c13*c9*cD*rho_tot*M2*res*a + 2.*c10*c15*c9*cD*rho_tot*M2*res*a + (-4.)*c0*c9*cD*cH*rho_tot*M2*res*a + (-4.)*beh*c0*c9*cD*cH*rho_tot*M2*res*a + (-2.)*c13*c9*cD*rho_smg*M2*res*a + (-2.)*beh*c13*c9*cD*rho_smg*M2*res*a + 2.*c10*c15*c9*cD*rho_smg*M2*res*a + (-4.)*c0*c9*cD*cH*rho_smg*M2*res*a + (-4.)*beh*c0*c9*cD*cH*rho_smg*M2*res*a + 4.*c1*c13*c9*pow(H,2)*M2*res*a + (-2.)*bra*c1*c13*c9*pow(H,2)*M2*res*a + 4.*c13*c2*c9*pow(H,2)*M2*res*a + 4.*beh*c13*c2*c9*pow(H,2)*M2*res*a + (-4.)*c10*c15*c2*c9*pow(H,2)*M2*res*a + 12.*c0*c10*c3*c9*pow(H,2)*M2*res*a + (-6.)*bra*c0*c10*c3*c9*pow(H,2)*M2*res*a + (-2.)*c10*c7*c9*pow(H,2)*M2*res*a + bra*c10*c7*c9*pow(H,2)*M2*res*a + 8.*c1*c15*pow(c9,2)*pow(H,2)*M2*res*a + 24.*c0*c3*pow(c9,2)*pow(H,2)*M2*res*a + 24.*beh*c0*c3*pow(c9,2)*pow(H,2)*M2*res*a + (-4.)*c7*pow(c9,2)*pow(H,2)*M2*res*a + (-4.)*beh*c7*pow(c9,2)*pow(H,2)*M2*res*a + (-2.)*c0*pow(c10,2)*cD*pow(H,2)*M2*res*a + bra*c0*pow(c10,2)*cD*pow(H,2)*M2*res*a + (-4.)*c0*c10*c9*cD*pow(H,2)*M2*res*a + (-4.)*beh*c0*c10*c9*cD*pow(H,2)*M2*res*a + 8.*c0*c1*c9*cH*pow(H,2)*M2*res*a + (-4.)*bra*c0*c1*c9*cH*pow(H,2)*M2*res*a + 8.*c0*c2*c9*cH*pow(H,2)*M2*res*a + 8.*beh*c0*c2*c9*cH*pow(H,2)*M2*res*a + (-6.)*c13*c9*cD*M2*p_tot*res*a + (-6.)*beh*c13*c9*cD*M2*p_tot*res*a + 6.*c10*c15*c9*cD*M2*p_tot*res*a + (-12.)*c0*c9*cD*cH*M2*p_tot*res*a + (-12.)*beh*c0*c9*cD*cH*M2*p_tot*res*a + (-6.)*c13*c9*cD*M2*p_smg*res*a + (-6.)*beh*c13*c9*cD*M2*p_smg*res*a + 6.*c10*c15*c9*cD*M2*p_smg*res*a + (-12.)*c0*c9*cD*cH*M2*p_smg*res*a + (-12.)*beh*c0*c9*cD*cH*M2*p_smg*res*a)*(-1.)/6.*pow(H,-5)*pow(k2,2)*pow(M2,-1)*pow(a,-4))*ppw->pvecmetric[ppw->index_mt_eta] + ((4.*c12*cD*cH*H*M2*res_p + (-2.)*bra*c12*cD*cH*H*M2*res_p + 4.*cD*cH*H*M2*c12_p*res + (-2.)*bra*cD*cH*H*M2*c12_p*res + 8.*c16*cD*cH*H*M2*c9_p*res + (-4.)*c12*cD*H*M2*cH_p*res + 2.*bra*c12*cD*H*M2*cH_p*res + (-8.)*c16*c9*cD*H*M2*cH_p*res + 8.*c16*cB*cD*cH*rho_r*res*a + (-6.)*c12*cD*cH*rho_tot*M2*res*a + 3.*bra*c12*cD*cH*rho_tot*M2*res*a + (-8.)*c16*c9*cD*cH*rho_tot*M2*res*a + (-6.)*c12*cD*cH*rho_smg*M2*res*a + 3.*bra*c12*cD*cH*rho_smg*M2*res*a + (-8.)*c16*c9*cD*cH*rho_smg*M2*res*a + 12.*c12*c3*c9*pow(H,2)*M2*res*a + (-6.)*bra*c12*c3*c9*pow(H,2)*M2*res*a + 24.*c16*c3*pow(c9,2)*pow(H,2)*M2*res*a + (-2.)*c10*c12*cD*pow(H,2)*M2*res*a + bra*c10*c12*cD*pow(H,2)*M2*res*a + (-4.)*c10*c16*c9*cD*pow(H,2)*M2*res*a + 8.*c16*c2*c9*cH*pow(H,2)*M2*res*a + 4.*c6*c9*cH*pow(H,2)*M2*res*a + (-2.)*bra*c6*c9*cH*pow(H,2)*M2*res*a + 8.*c12*cD*cH*pow(H,2)*M2*res*a + (-4.)*bra*c12*cD*cH*pow(H,2)*M2*res*a + 4.*run*c12*cD*cH*pow(H,2)*M2*res*a + (-2.)*bra*run*c12*cD*cH*pow(H,2)*M2*res*a + 16.*c16*c9*cD*cH*pow(H,2)*M2*res*a + 8.*run*c16*c9*cD*cH*pow(H,2)*M2*res*a + (-18.)*c12*cD*cH*M2*p_tot*res*a + 9.*bra*c12*cD*cH*M2*p_tot*res*a + (-24.)*c16*c9*cD*cH*M2*p_tot*res*a + (-18.)*c12*cD*cH*M2*p_smg*res*a + 9.*bra*c12*cD*cH*M2*p_smg*res*a + (-24.)*c16*c9*cD*cH*M2*p_smg*res*a)*1./4.*pow(H,-4)*pow(M2,-2)*pow(a,-1) + ((-4.)*c13*cD*cH*H*M2*res_p + 2.*bra*c13*cD*cH*H*M2*res_p + (-8.)*c0*cD*pow(cH,2)*H*M2*res_p + 4.*bra*c0*cD*pow(cH,2)*H*M2*res_p + (-8.)*cD*pow(cH,2)*H*M2*c0_p*res + 4.*bra*cD*pow(cH,2)*H*M2*c0_p*res + (-4.)*cD*cH*H*M2*c13_p*res + 2.*bra*cD*cH*H*M2*c13_p*res + (-8.)*c15*cD*cH*H*M2*c9_p*res + 4.*c13*cD*H*M2*cH_p*res + (-2.)*bra*c13*cD*H*M2*cH_p*res + 8.*c15*c9*cD*H*M2*cH_p*res + (-8.)*c15*cB*cD*cH*rho_r*res*a + 2.*c13*cD*cH*rho_tot*M2*res*a + (-1.)*bra*c13*cD*cH*rho_tot*M2*res*a + 8.*c15*c9*cD*cH*rho_tot*M2*res*a + 4.*c0*cD*pow(cH,2)*rho_tot*M2*res*a + (-2.)*bra*c0*cD*pow(cH,2)*rho_tot*M2*res*a + 2.*c13*cD*cH*rho_smg*M2*res*a + (-1.)*bra*c13*cD*cH*rho_smg*M2*res*a + 8.*c15*c9*cD*cH*rho_smg*M2*res*a + 4.*c0*cD*pow(cH,2)*rho_smg*M2*res*a + (-2.)*bra*c0*cD*pow(cH,2)*rho_smg*M2*res*a + (-12.)*c13*c3*c9*pow(H,2)*M2*res*a + 6.*bra*c13*c3*c9*pow(H,2)*M2*res*a + (-24.)*c15*c3*pow(c9,2)*pow(H,2)*M2*res*a + 2.*c10*c13*cD*pow(H,2)*M2*res*a + (-1.)*bra*c10*c13*cD*pow(H,2)*M2*res*a + 4.*c10*c15*c9*cD*pow(H,2)*M2*res*a + (-8.)*c15*c2*c9*cH*pow(H,2)*M2*res*a + (-4.)*c7*c9*cH*pow(H,2)*M2*res*a + 2.*bra*c7*c9*cH*pow(H,2)*M2*res*a + (-8.)*c13*cD*cH*pow(H,2)*M2*res*a + 4.*bra*c13*cD*cH*pow(H,2)*M2*res*a + (-4.)*run*c13*cD*cH*pow(H,2)*M2*res*a + 2.*bra*run*c13*cD*cH*pow(H,2)*M2*res*a + (-16.)*c15*c9*cD*cH*pow(H,2)*M2*res*a + (-8.)*run*c15*c9*cD*cH*pow(H,2)*M2*res*a + (-16.)*c0*cD*pow(cH,2)*pow(H,2)*M2*res*a + 8.*bra*c0*cD*pow(cH,2)*pow(H,2)*M2*res*a + (-8.)*run*c0*cD*pow(cH,2)*pow(H,2)*M2*res*a + 4.*bra*run*c0*cD*pow(cH,2)*pow(H,2)*M2*res*a + 6.*c13*cD*cH*M2*p_tot*res*a + (-3.)*bra*c13*cD*cH*M2*p_tot*res*a + 24.*c15*c9*cD*cH*M2*p_tot*res*a + 12.*c0*cD*pow(cH,2)*M2*p_tot*res*a + (-6.)*bra*c0*cD*pow(cH,2)*M2*p_tot*res*a + 6.*c13*cD*cH*M2*p_smg*res*a + (-3.)*bra*c13*cD*cH*M2*p_smg*res*a + 24.*c15*c9*cD*cH*M2*p_smg*res*a + 12.*c0*cD*pow(cH,2)*M2*p_smg*res*a + (-6.)*bra*c0*cD*pow(cH,2)*M2*p_smg*res*a)*(-1.)/4.*pow(H,-6)*k2*pow(M2,-2)*pow(a,-3))*ppw->rho_plus_p_theta;
 
   /* Denominator of the scalar field derivative in QS without h' */
-  x_prime_qs_smg_den =
-    - 2.*cH*res*(2. - bra)*(2.*c5 - 3.*c3*cB + 2.*cD*cH)*pow(a*H,-4)*pow(k2,2)
-    + a*(
-      - 6.*cB*cD*(2. - bra)*(cH*res_p - cH_p*res)*H
-      + (2. - bra)*(
-        + 12.*c5*c9 - 18.*c3*c9*cB
-        + 6.*c13*cD + 3.*c10*cB*cD - 2.*c4*cH
-        - 3.*(3. + 2.*run)*cB*cD*cH
-        + 9.*cB*cD*cH*(p_tot + p_smg)*pow(H,-2)
-      )*res*a*pow(H,2)
-      - 8.*(c2 + 2.*cD + run*cD)*c14*cH*pow(H,2)*res*a
-    )*k2*pow(a*H,-4)
-    + 6.*(
-      - 4.*c14*cD*H*(c9*res_p - c9_p*res)
-      + 4.*c14*(cB*cD*rho_r/M2 + c2*c9*pow(H,2))*res*a
-      + (2. - bra)*(c4*c9 + c12*cD)*pow(H,2)*res*a
-      - 2.*c14*c9*cD*(pow(H,2) + 3.*(p_tot + p_smg))*res*a
-    )*pow(H,-2)/a;
+  x_prime_qs_smg_den = ((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*(4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./12.*pow(H,-4)*pow(k2,2)*pow(res,2)*pow(a,-4) + (4.*c12*c14*c9*cD*H*M2*res_p + 4.*c14*c9*cD*H*M2*c12_p*res + (-4.)*c12*c14*cD*H*M2*c9_p*res + (-4.)*c12*c14*cB*cD*rho_r*res*a + (-2.)*c12*c14*c9*cD*rho_tot*M2*res*a + (-2.)*c12*c14*c9*cD*rho_smg*M2*res*a + (-4.)*c12*c14*c2*c9*pow(H,2)*M2*res*a + (-2.)*c12*c4*c9*pow(H,2)*M2*res*a + bra*c12*c4*c9*pow(H,2)*M2*res*a + (-4.)*c16*c4*pow(c9,2)*pow(H,2)*M2*res*a + 4.*c14*c6*pow(c9,2)*pow(H,2)*M2*res*a + (-2.)*pow(c12,2)*cD*pow(H,2)*M2*res*a + bra*pow(c12,2)*cD*pow(H,2)*M2*res*a + (-4.)*c12*c16*c9*cD*pow(H,2)*M2*res*a + (-6.)*c12*c14*c9*cD*M2*p_tot*res*a + (-6.)*c12*c14*c9*cD*M2*p_smg*res*a)*1./6.*pow(H,-2)*pow(M2,-1)*res*pow(a,-1) + (8.*c13*c14*c9*cD*H*M2*res_p + 16.*c0*c14*c9*cD*cH*H*M2*res_p + 16.*c14*c9*cD*cH*H*M2*c0_p*res + 8.*c14*c9*cD*H*M2*c13_p*res + (-8.)*c13*c14*cD*H*M2*c9_p*res + (-16.)*c0*c14*cD*cH*H*M2*c9_p*res + 16.*c0*c14*c9*cD*H*M2*cH_p*res + (-8.)*c13*c14*cB*cD*rho_r*res*a + (-16.)*c0*c14*cB*cD*cH*rho_r*res*a + 4.*c13*c14*c9*cD*rho_tot*M2*res*a + 8.*c0*c14*c9*cD*cH*rho_tot*M2*res*a + 4.*c13*c14*c9*cD*rho_smg*M2*res*a + 8.*c0*c14*c9*cD*cH*rho_smg*M2*res*a + (-8.)*c13*c14*c2*c9*pow(H,2)*M2*res*a + (-4.)*c13*c4*c9*pow(H,2)*M2*res*a + 2.*bra*c13*c4*c9*pow(H,2)*M2*res*a + (-8.)*c12*c5*c9*pow(H,2)*M2*res*a + 4.*bra*c12*c5*c9*pow(H,2)*M2*res*a + (-48.)*c0*c14*c3*pow(c9,2)*pow(H,2)*M2*res*a + (-8.)*c15*c4*pow(c9,2)*pow(H,2)*M2*res*a + (-16.)*c16*c5*pow(c9,2)*pow(H,2)*M2*res*a + 8.*c14*c7*pow(c9,2)*pow(H,2)*M2*res*a + 12.*c12*c3*c9*cB*pow(H,2)*M2*res*a + (-6.)*bra*c12*c3*c9*cB*pow(H,2)*M2*res*a + 24.*c16*c3*pow(c9,2)*cB*pow(H,2)*M2*res*a + (-8.)*c12*c13*cD*pow(H,2)*M2*res*a + 4.*bra*c12*c13*cD*pow(H,2)*M2*res*a + 8.*c0*c10*c14*c9*cD*pow(H,2)*M2*res*a + (-8.)*c12*c15*c9*cD*pow(H,2)*M2*res*a + (-8.)*c13*c16*c9*cD*pow(H,2)*M2*res*a + (-2.)*c10*c12*cB*cD*pow(H,2)*M2*res*a + bra*c10*c12*cB*cD*pow(H,2)*M2*res*a + (-4.)*c10*c16*c9*cB*cD*pow(H,2)*M2*res*a + (-16.)*c0*c14*c2*c9*cH*pow(H,2)*M2*res*a + (-8.)*c0*c4*c9*cH*pow(H,2)*M2*res*a + 4.*bra*c0*c4*c9*cH*pow(H,2)*M2*res*a + (-16.)*c0*c12*cD*cH*pow(H,2)*M2*res*a + 8.*bra*c0*c12*cD*cH*pow(H,2)*M2*res*a + (-16.)*c0*c16*c9*cD*cH*pow(H,2)*M2*res*a + 12.*c13*c14*c9*cD*M2*p_tot*res*a + 24.*c0*c14*c9*cD*cH*M2*p_tot*res*a + 12.*c13*c14*c9*cD*M2*p_smg*res*a + 24.*c0*c14*c9*cD*cH*M2*p_smg*res*a)*1./12.*pow(H,-4)*k2*pow(M2,-1)*res*pow(a,-3);
+
   }
 
   *x_prime_qs_smg = x_prime_qs_smg_num/x_prime_qs_smg_den;
@@ -1585,20 +1359,11 @@ int sample_approximation_qs_smg(
 
   /* Scan the time evolution and build several arrays containing
   * interesting quantities for the quasi-static approximation */
-  while (tau < tau_end) {
+  while (tau < tau_end && count < *size_sample) {
 
-    perturbations_qs_functions_at_tau_and_k_qs_smg(
-            ppr,
-            pba,
-            ppt,
-            k,
-            tau,
-            &mass2_qs,
-            &mass2_qs_p,
-            &rad2_qs,
-            &friction_qs,
-            &slope_qs,
-            &approx);
+    class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k, tau,
+               &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx),
+               ppt->error_message, ppt->error_message);
 
     tau_sample[count] = tau;
     slope_sample[count] = slope_qs;
@@ -1675,7 +1440,8 @@ int shorten_first_qs_smg(
       for (j = last_switch; j < this_switch; j++) {
               slope_weighted += slope_sample[j]*(tau_sample[j+1] - tau_sample[j]);
       }
-      slope_array[count -1] = slope_weighted/(tau_sample[this_switch] - tau_sample[last_switch]);
+      const double duration = tau_sample[this_switch] - tau_sample[last_switch];
+      slope_array[count-1] = duration > 0. ? slope_weighted/duration : 0.;
       last_switch = this_switch;
     }
   }
@@ -1722,55 +1488,45 @@ int correct_with_slope_qs_smg(
                               int size_array
                               ) {
 
-  double * pvecback;
-  int first_index_back;
-  int i, j, count;
-  for (i = 1; i < size_array; i++) {
-    if ((approx_array[i-1] == 0) && (approx_array[i] == 1)) {
+  for (int i = 1; i < size_array; i++) {
+    if (approx_array[i-1] != 0 || approx_array[i] != 1)
+      continue;
 
-      // Routine to calculate the time interval necessary to relax the oscillations
-      class_alloc(pvecback,pba->bg_size*sizeof(double),ppt->error_message);
-      class_call(background_at_tau(pba,
-                                   tau_array[i],
-                                   short_info,
-                                   inter_normal,
-                                   &first_index_back,
-                                   pvecback),
-                 pba->error_message,
-                 ppt->error_message);
-
-      double a_final = pvecback[pba->index_bg_a] * pow(ppr->eps_s_qs_smg, -1./slope_array[i]);
-      double tau_final;
-
-      class_call(background_tau_of_z(pba,
-                                     1./a_final-1.,
-                                     &tau_final),
-                 pba->error_message,
-                 ppt->error_message);
-
-      double delta_tau = tau_final - tau_array[i];
-
-      // Adjust time and approx to take into account the oscillations
-      double next_tau;
-      if (i+1<size_array) {
-        next_tau = tau_array[i+1];
-      }
-      else {
-        next_tau = tau_end;
-      }
-
-      if (tau_array[i] + delta_tau < next_tau) {
-        tau_array[i] += delta_tau;
-      }
-      else {
-        approx_array[i] = 0;
-      }
-
-      free(pvecback);
+    /* Only decaying oscillations can settle into the QS solution. */
+    const double slope = slope_array[i];
+    if (!isfinite(slope) || slope <= 0.) {
+      approx_array[i] = 0;
+      continue;
     }
+
+    double z_start, tau_final;
+    const double next_tau = (i+1 < size_array) ? tau_array[i+1] : tau_end;
+    class_call(background_z_of_tau(pba, tau_array[i], &z_start),
+               pba->error_message, ppt->error_message);
+
+    /* a_final = a_start * eps^(-1/slope). Check the bound in log space
+       before taking the power or requesting a time beyond today. */
+    const double eps = ppr->eps_s_qs_smg;
+    if (!(eps > 0. && eps <= 1.) || -log(eps) >= slope*log1p(z_start)) {
+      approx_array[i] = 0;
+      continue;
+    }
+
+    const double z_final = (1. + z_start)*pow(eps, 1./slope) - 1.;
+    if (z_final <= 0.) {
+      approx_array[i] = 0;
+      continue;
+    }
+    class_call(background_tau_of_z(pba, z_final, &tau_final),
+               pba->error_message, ppt->error_message);
+
+    if (tau_final < next_tau)
+      tau_array[i] = MAX(tau_array[i], tau_final);
+    else
+      approx_array[i] = 0;
   }
 
-        return _SUCCESS_;
+  return _SUCCESS_;
 
 }
 

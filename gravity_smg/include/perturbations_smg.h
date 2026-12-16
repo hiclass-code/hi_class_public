@@ -23,7 +23,8 @@ int get_gravity_coefficients_smg(struct background * pba,
                                  double * c9, double * c10, double * c11, double * c12,
                                  double * c13, double * c14, double * c15, double * c16,
                                  double * res_p, double *  cD_p, double *  cB_p, double *  cH_p,
-                                 double * c9_p, double * c10_p, double * c12_p, double * c13_p);
+                                 double * c0_p, double * c9_p, double * c10_p, double * c12_p,
+                                 double * c13_p);
 
 int perturbations_tests_smg(struct precision * ppr,
                             struct background * pba,
