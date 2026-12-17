@@ -111,6 +111,10 @@ int perturbations_verbose_qs_smg(struct perturbations_workspace * ppw,
                                  int * ap_ini,
                                  int * ap_end);
 
+int perturbations_refresh_qs_smg(struct perturbations_parameters_and_workspace * ppaw,
+                                 double tau,
+                                 const int * pa_new);
+
 int perturbations_vector_init_qs_smg(struct perturbations_workspace * ppw,
                                      struct perturbations_vector * ppv,
                                      int * pa_old);

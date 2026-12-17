@@ -1176,6 +1176,26 @@ int perturbations_verbose_qs_smg(
 
 
 /**
+ * Refresh x and x' before leaving QS. Interpolated source evaluations can
+ * leave the metric workspace at an earlier time than the interval endpoint.
+ * Call while ppw->approx and the integration vector still describe the old interval.
+ */
+int perturbations_refresh_qs_smg(struct perturbations_parameters_and_workspace * ppaw,
+                                 double tau,
+                                 const int * pa_new) {
+  struct perturbations_workspace * ppw = ppaw->ppw;
+  const int qs_flags[] = _VALUES_QS_SMG_FLAGS_;
+  const int index_qs = ppw->index_ap_qs_smg;
+
+  if (qs_flags[ppw->approx[index_qs]] && !qs_flags[pa_new[index_qs]]) {
+    return perturbations_derivs(tau, ppw->pv->y, ppw->pv->dy, ppaw, ppaw->ppt->error_message);
+  }
+
+  return _SUCCESS_;
+}
+
+
+/**
  * Assign the proper initial conditions when switching from
  * quasi_static to fully_dynamic in smg_qs.
  *

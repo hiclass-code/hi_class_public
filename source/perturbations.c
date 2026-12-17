@@ -3556,6 +3556,15 @@ int perturbations_solve(
 
   for (index_interval=0; index_interval<interval_number; index_interval++) {
 
+    if (pba->has_smg && index_md == ppt->index_md_scalars && index_interval > 0) {
+      class_call_except(perturbations_refresh_qs_smg(&ppaw,
+                                                     interval_limit[index_interval],
+                                                     interval_approx[index_interval]),
+                        ppt->error_message,
+                        ppt->error_message,
+                        perturbations_solve_free(ppt,interval_number_of,interval_limit,interval_approx,interval_number,ppw));
+    }
+
     /** - --> (a) fix the approximation scheme */
 
     for (index_ap=0; index_ap<ppw->ap_size; index_ap++)
