@@ -118,7 +118,7 @@ int get_gravity_coefficients_smg(
     *c14 = pvecback[pba->index_bg_A14_smg];
     *c15 = pvecback[pba->index_bg_A15_smg];
     *c16 = pvecback[pba->index_bg_A16_smg];
-    *res_p = -a*(Hp + a*H);
+    *res_p = -a*(Hp + a*H*H);
     *cD_p  = pvecback[pba->index_bg_kinetic_D_prime_smg];
     *cB_p  = pvecback[pba->index_bg_braiding_prime_smg];
     *cH_p  = pvecback[pba->index_bg_beyond_horndeski_prime_smg];
