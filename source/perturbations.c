@@ -11712,11 +11712,15 @@ int perturbations_derivs(double tau,
 
     /** - ---> metric */
 
-    /** - ---> eta of synchronous gauge */
+    /** - ---> Synchronous gauge metric variables */
 
     if (ppt->gauge == synchronous) {
 
       dy[pv->index_pt_eta] = pvecmetric[ppw->index_mt_eta_prime];
+
+      if (ppt->get_h_from_trace == _TRUE_) {
+        dy[pv->index_pt_h_prime_from_trace] = pvecmetric[ppw->index_mt_h_prime_prime];
+      }
 
     }
 
