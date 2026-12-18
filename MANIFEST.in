@@ -1,3 +1,7 @@
+# Include the release notes and runnable examples referenced by the README.
+include RELEASE_NOTES.md default.ini explanatory.ini hi_class.ini *.pre
+recursive-include gravity_models *.ini
+
 # Ship the C core and runtime data needed by either wrapper.
 include Makefile
 graft include
