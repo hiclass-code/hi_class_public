@@ -1062,6 +1062,7 @@ cdef extern from 'class.h':
         ErrorMsg error_message
         short is_allocated
         int method_qs_smg
+        double * qs_table_smg
         short initial_approx_qs_smg
         int pert_initial_conditions_smg
         short use_pert_var_deltaphi_smg

@@ -994,39 +994,33 @@ int perturbations_switch_approximation_qs_smg(
 }
 
 
-/* Evaluate the QS criteria using caller-owned interpolation storage. */
-static int perturbations_qs_evaluate_smg(
-    struct precision * ppr, struct background * pba, struct perturbations * ppt,
-    double k, double tau, double tau_fd, double * pvecback,
-    enum interpolation_method inter_mode, int * last_index,
-    double * mass2, double * mass2_p, double * rad2, double * friction,
-    double * slope, short * approx) {
+/* Both mass^2 and its conformal derivative are affine in k^2. */
+enum qs_column_smg {
+  qs_mass0, qs_mass2, qs_prime0, qs_prime2, qs_rad, qs_friction,
+  qs_slope0, qs_inv_aH, qs_columns
+};
 
-  double mass2_qs, mass2_qs_p, rad2_qs, friction_qs, slope_qs;
-
-  class_call(background_at_tau(pba, tau, normal_info, inter_mode, last_index, pvecback),
-             pba->error_message, ppt->error_message);
-
+static int qs_coefficients_smg(struct background * pba, struct perturbations * ppt,
+                               double * pvecback, double * row) {
   double delM2, M2, kin, bra, ten, run, beh;
   double res, cD, cK, cB, cH;
   double c0, c1, c2, c3, c4, c5, c6, c7, c8;
   double c9, c10, c11, c12, c13, c14, c15, c16;
   double c0_p, c9_p, c10_p, c12_p, c13_p;
   double res_p, cD_p, cB_p, cH_p;
-  double x_prime_qs_smg_num, x_prime_qs_smg_den;
   double a, H, rho_tot, p_tot, rho_smg, p_smg, rho_r;
-  double k2 = k*k;
 
   a = pvecback[pba->index_bg_a];
   H = pvecback[pba->index_bg_H];
-  rho_r = pvecback[pba->index_bg_rho_g] + pvecback[pba->index_bg_rho_ur];
+  rho_r = pvecback[pba->index_bg_rho_g];
+  if (pba->has_ur)
+    rho_r += pvecback[pba->index_bg_rho_ur];
   rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
   p_tot = pvecback[pba->index_bg_p_tot_wo_smg];
   rho_smg = pvecback[pba->index_bg_rho_smg];
   p_smg = pvecback[pba->index_bg_p_smg];
 
-  class_call(
-          get_gravity_coefficients_smg(
+  class_call(get_gravity_coefficients_smg(
                   pba, ppt, pvecback,
                   &delM2, &M2, &kin, &bra, &ten, &run, &beh, &res,
                   &cD, &cK, &cB, &cH, &c0, &c1, &c2, &c3,
@@ -1034,48 +1028,102 @@ static int perturbations_qs_evaluate_smg(
                   &c12, &c13, &c14, &c15, &c16, &res_p, &cD_p, &cB_p,
                   &cH_p, &c0_p, &c9_p, &c10_p, &c12_p, &c13_p
                   ),
-          ppt->error_message,
-          ppt->error_message);
+             ppt->error_message, ppt->error_message);
 
+  const double gradient = c13 + 2.*c0*cH;
+  const double inv_aH2 = pow(a*H,-2);
+  row[qs_mass0] = -c12/cD;
+  row[qs_mass2] = -gradient*inv_aH2/cD;
+  row[qs_prime0] = (-c12_p + c12*cD_p/cD)/cD;
+  row[qs_prime2] = (-2.*cH*c0_p - c13_p + gradient*cD_p/cD - 2.*c0*cH_p
+                    - gradient*(rho_tot + rho_smg + 3.*p_tot + 3.*p_smg)*a/H)*inv_aH2/cD;
+  row[qs_rad] = 3.*pow(H,4)*pow(rho_r,-2)*pow(a*H,2);
+  row[qs_friction] = -c11/cD;
+  row[qs_slope0] = 1. - 2.*row[qs_friction] + 3.*(p_tot + p_smg)/(rho_tot + rho_smg);
+  row[qs_inv_aH] = 1./(a*H);
+  return _SUCCESS_;
+}
 
-  mass2_qs = - (
-    c12 + (c13 + 2.*c0*cH)*k2*pow(a*H,-2)
-  )/cD;
+/* Spline the coefficients in conformal time on the native background grid.
+   The second half of the allocation holds the spline second derivatives. */
+int perturbations_qs_table_init_smg(struct background * pba,
+                                    struct perturbations * ppt) {
+  if (ppt->method_qs_smg != automatic &&
+      ppt->method_qs_smg != fully_dynamic_debug &&
+      ppt->method_qs_smg != quasi_static_debug)
+    return _SUCCESS_;
 
-  mass2_qs_p = (
-    - c12_p
-    + c12*cD_p/cD
-    + (
-      - 2.*cH*c0_p
-      - c13_p
-      + (c13 + 2.*c0*cH)*cD_p/cD
-      - 2.*c0*cH_p
-      - (c13 + 2.*c0*cH)*(rho_tot + rho_smg + 3.*p_tot + 3.*p_smg)*a/H
-    )*k2*pow(a*H,-2)
-  )/cD;
+  /* The initial background row can have zero kinetic normalization
+     (e.g. a frozen canonical scalar). Leave that first interval to the
+     direct evaluator rather than splining through a singular endpoint. */
+  const int rows = pba->bt_size - 1;
+  if (rows < 3)
+    return _SUCCESS_;
 
-  rad2_qs = 3.*mass2_qs*pow(H,4)*pow(rho_r,-2)*pow(a*H,2)/k2;
+  const size_t size = (size_t)rows * qs_columns;
+  double * table;
+  class_alloc(table, 2*size*sizeof(double), ppt->error_message);
+  for (int i = 0; i < rows; ++i) {
+    double * row = table + i*qs_columns;
+    class_call_except(qs_coefficients_smg(pba, ppt, pba->background_table + (i+1)*pba->bg_size, row),
+                      ppt->error_message, ppt->error_message, free(table));
+    /* Singular coefficients outside the integration range must not
+       contaminate the spline. Fall back to direct evaluation in this case. */
+    for (int j = 0; j < qs_columns; ++j) {
+      if (!isfinite(row[j])) {
+        free(table);
+        return _SUCCESS_;
+      }
+    }
+  }
+  class_call_except(array_spline_table_lines(pba->tau_table + 1, rows, table, qs_columns,
+                                             table + size, _SPLINE_EST_DERIV_, ppt->error_message),
+                    ppt->error_message, ppt->error_message, free(table));
+  ppt->qs_table_smg = table;
+  return _SUCCESS_;
+}
 
-  friction_qs = - c11/cD;
+/* Only schedule scans use the shared table. Standalone diagnostics and
+   initial-condition tests evaluate the coefficients at the requested time. */
+static int perturbations_qs_evaluate_smg(
+    struct precision * ppr, struct background * pba, struct perturbations * ppt,
+    double k, double tau, double tau_fd, double * pvecback,
+    enum interpolation_method inter_mode, int * last_index,
+    double * mass2, double * mass2_p, double * rad2, double * friction,
+    double * slope, short * approx) {
 
-  slope_qs = -1./4.*(1. - 2.*friction_qs + 3.*(p_tot + p_smg)/(rho_tot + rho_smg) - mass2_qs_p/mass2_qs/a/H);
+  double row[qs_columns];
+  const double k2 = k*k;
+  if (pvecback != NULL) {
+    class_call(background_at_tau(pba, tau, normal_info, inter_mode, last_index, pvecback),
+               pba->error_message, ppt->error_message);
+    class_call(qs_coefficients_smg(pba, ppt, pvecback, row),
+               ppt->error_message, ppt->error_message);
+  }
+  else {
+    double * table = ppt->qs_table_smg;
+    const int rows = pba->bt_size - 1;
+    double * spline = table + rows*qs_columns;
+    if (inter_mode == inter_normal) {
+      class_call(array_interpolate_spline(pba->tau_table + 1, rows, table, spline,
+                                          qs_columns, tau, last_index, row, qs_columns, ppt->error_message),
+                 ppt->error_message, ppt->error_message);
+    }
+    else {
+      class_call(array_interpolate_spline_growing_closeby(pba->tau_table + 1, rows, table, spline,
+                                                          qs_columns, tau, last_index, row, qs_columns, ppt->error_message),
+                 ppt->error_message, ppt->error_message);
+    }
+  }
 
-  //     DEBUG: To debug uncomment this and define a convenient function of time for each of these quantities
-  //     double x = a;
-  //     mass2_qs = 1.5 + cos(10*_PI_*x);
-  //     rad2_qs = 1.;
-  //     friction_qs = 1.;
-  //     slope_qs = 1.;
-
-  *mass2 = mass2_qs;
-  *mass2_p = mass2_qs_p;
-  *rad2 = rad2_qs;
-  *friction = friction_qs;
-  *slope = slope_qs;
-
+  *mass2 = row[qs_mass0] + k2*row[qs_mass2];
+  *mass2_p = row[qs_prime0] + k2*row[qs_prime2];
+  *rad2 = row[qs_rad]*(*mass2)/k2;
+  *friction = row[qs_friction];
+  *slope = -0.25*(row[qs_slope0] - (*mass2_p)/(*mass2)*row[qs_inv_aH]);
   *approx = (tau <= tau_fd &&
-             mass2_qs > pow(ppr->trigger_mass_qs_smg,2) &&
-             rad2_qs > pow(ppr->trigger_rad_qs_smg,2));
+             *mass2 > pow(ppr->trigger_mass_qs_smg,2) &&
+             *rad2 > pow(ppr->trigger_rad_qs_smg,2));
 
   return _SUCCESS_;
 }
@@ -1369,11 +1417,13 @@ int sample_approximation_qs_smg(
   int count = 0;
   int last_index = 0;
   double tau_fd;
-  double * pvecback;
+  double * pvecback = NULL;
 
   class_call(background_tau_of_z(pba, ppr->z_fd_qs_smg, &tau_fd),
              pba->error_message, ppt->error_message);
-  class_alloc(pvecback, pba->bg_size*sizeof(double), ppt->error_message);
+  if (ppt->qs_table_smg == NULL || tau_ini < pba->tau_table[1]) {
+    class_alloc(pvecback, pba->bg_size*sizeof(double), ppt->error_message);
+  }
 
   while (tau < tau_end && count < *size_sample) {
 

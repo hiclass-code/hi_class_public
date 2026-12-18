@@ -792,6 +792,14 @@ int perturbations_init(
              ppt->error_message,
              ppt->error_message);
 
+  /* Build the read-only QS table before workers start. */
+  ppt->qs_table_smg = NULL;
+  if (pba->has_smg) {
+    class_call_except(perturbations_qs_table_init_smg(pba, ppt),
+                      ppt->error_message, ppt->error_message,
+                      perturbations_free_noinput(ppt));
+  }
+
   /* Setup task system */
   class_setup_parallel();
   /** - loop over modes (scalar, tensors, etc). For each mode: */
@@ -858,7 +866,11 @@ int perturbations_init(
   } /* end loop over modes */
 
   /* if a wavenumber failed, free the tables: ppt->is_allocated is still false, so the caller will not */
-  class_finish_parallel_except(perturbations_free_noinput(ppt));
+  class_finish_parallel_except(free(ppt->qs_table_smg);
+                               ppt->qs_table_smg = NULL;
+                               perturbations_free_noinput(ppt));
+  free(ppt->qs_table_smg);
+  ppt->qs_table_smg = NULL;
 
 
   /** - spline the source array with respect to the time variable */

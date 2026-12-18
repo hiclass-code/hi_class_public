@@ -534,6 +534,7 @@ struct perturbations
   //@{
 
   enum possible_methods_qs_smg method_qs_smg;
+  double * qs_table_smg; /**< shared QS coefficient splines, only during mode integration */
   short initial_approx_qs_smg; /**< flag regulating the initial state of qs_smg */
 
   //@}
