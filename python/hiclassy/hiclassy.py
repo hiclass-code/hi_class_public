@@ -756,7 +756,7 @@ class HiClass(HiClass_auto):
         if (self.pt.has_pk_matter == False):
             raise CosmoSevereError("No power spectrum computed. You must add mPk to the list of outputs.")
 
-        _warn_deprecated("pk is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='linear' or 'nonlinear', and cdmbar = False.")
+        _warn_deprecated("pk is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='linear', cdmbar=False) or get_pk_all(k, z, pk_output='non_linear', cdmbar=False).")
 
         # nonlinear=True (legacy argument of get_pk_all) reproduces this function's old behaviour:
         # non-linear spectrum where available, silently falling back to the linear one otherwise
@@ -793,7 +793,7 @@ class HiClass(HiClass_auto):
         if (self.fo.has_pk_cb == False):
             raise CosmoSevereError("P_cb not computed (probably because there are no massive neutrinos) so you cannot ask for it")
 
-        _warn_deprecated("pk_cb is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='linear' or 'nonlinear', and cdmbar = True.")
+        _warn_deprecated("pk_cb is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='linear', cdmbar=True) or get_pk_all(k, z, pk_output='non_linear', cdmbar=True).")
 
         # nonlinear=True (legacy argument of get_pk_all) reproduces this function's old behaviour:
         # non-linear spectrum where available, silently falling back to the linear one otherwise.
@@ -926,7 +926,7 @@ class HiClass(HiClass_auto):
             Linear total matter power spectrum
         """
 
-        _warn_deprecated("pk_lin is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='linear' and cdmbar = False.")
+        _warn_deprecated("pk_lin is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='linear', cdmbar=False).")
 
         return self.get_pk_all(k, z, pk_output = "linear", cdmbar = False)
 
@@ -960,7 +960,7 @@ class HiClass(HiClass_auto):
         if (self.fo.has_pk_cb == False):
             raise CosmoSevereError("P_cb not computed by CLASS (probably because there are no massive neutrinos)")
 
-        _warn_deprecated("pk_cb_lin is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='linear' and cdmbar = True.")
+        _warn_deprecated("pk_cb_lin is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='linear', cdmbar=True).")
 
         return self.get_pk_all(k, z, pk_output = "linear", cdmbar = True)
 
@@ -986,7 +986,7 @@ class HiClass(HiClass_auto):
             No-wiggle linear matter power spectrum
         """
 
-        _warn_deprecated("pk_numerical_nw is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='numerical_nowiggle' and cdmbar = False.")
+        _warn_deprecated("pk_numerical_nw is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='numerical_nowiggle', cdmbar=False).")
 
         return self.get_pk_all(k, z, pk_output = "numerical_nowiggle", cdmbar = False)
 
@@ -1010,7 +1010,7 @@ class HiClass(HiClass_auto):
             Analytic approximation to no-wiggle linear matter power spectrum
         """
 
-        _warn_deprecated("pk_analytic_nw is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='analytical_nowiggle' and cdmbar = False.")
+        _warn_deprecated("pk_analytic_nw is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='analytical_nowiggle', cdmbar=False).")
         z = 0.
         return self.get_pk_all(k, z, pk_output = "analytical_nowiggle", cdmbar = False)
 
@@ -1053,7 +1053,7 @@ class HiClass(HiClass_auto):
 
         pk = np.zeros((k_size, z_size, mu_size), dtype='float64')
 
-        _warn_deprecated("get_pk is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='linear' or 'non_linear' and cdmbar = False.")
+        _warn_deprecated("get_pk is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='linear', cdmbar=False) or get_pk_all(k, z, pk_output='non_linear', cdmbar=False).")
 
         # nonlinear=True (legacy argument of get_pk_all) reproduces this function's old behaviour:
         # non-linear spectrum where available, silently falling back to the linear one otherwise.
@@ -1108,7 +1108,7 @@ class HiClass(HiClass_auto):
 
         pk_cb = np.zeros((k_size, z_size, mu_size), dtype='float64')
 
-        _warn_deprecated("get_pk_cb is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='linear' or 'non_linear' and cdmbar = True.")
+        _warn_deprecated("get_pk_cb is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='linear', cdmbar=True) or get_pk_all(k, z, pk_output='non_linear', cdmbar=True).")
 
         # nonlinear=True (legacy argument of get_pk_all) reproduces this function's old behaviour:
         # non-linear spectrum where available, silently falling back to the linear one otherwise.
@@ -1155,7 +1155,7 @@ class HiClass(HiClass_auto):
         """
         pk = np.zeros((k_size,z_size,mu_size),'float64')
 
-        _warn_deprecated("get_pk_lin is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='linear' and cdmbar = False.")
+        _warn_deprecated("get_pk_lin is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='linear', cdmbar=False).")
 
         for index_mu in range(mu_size):
             pk[:, :, index_mu] = self.get_pk_all(k[:, :, index_mu].T, z, pk_output = "linear", cdmbar = False, interpolation = 'accurate').T
@@ -1207,7 +1207,7 @@ class HiClass(HiClass_auto):
 
         pk_cb = np.zeros((k_size,z_size,mu_size),'float64')
 
-        _warn_deprecated("get_pk_cb_lin is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_outputs, cdmbar) with pk_outputs='linear' and cdmbar = True.")
+        _warn_deprecated("get_pk_cb_lin is deprecated and will be removed in the future. Instead, call get_pk_all(k, z, pk_output='linear', cdmbar=True).")
 
         for index_mu in range(mu_size):
             pk_cb[:, :, index_mu] = self.get_pk_all(k[:, :, index_mu].T, z, pk_output = "linear", cdmbar = True, interpolation = 'accurate').T

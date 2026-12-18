@@ -2644,10 +2644,15 @@ int background_initial_conditions(
     );
   }
 
-  /* Infer pvecback from pvecback_integration */
-  class_call(background_functions(pba, a, pvecback_integration, long_info, pvecback),
-             pba->error_message,
-             pba->error_message);
+  /* Before logH is initialized, obtain H from the Friedmann constraint.
+   * SMG handles this first evaluation in its own background equations. */
+  const int evolve_H = pba->hubble_evolution;
+  if (pba->has_smg == _FALSE_)
+    pba->hubble_evolution = _FALSE_;
+
+  int status = background_functions(pba, a, pvecback_integration, long_info, pvecback);
+  pba->hubble_evolution = evolve_H;
+  class_call(status, pba->error_message, pba->error_message);
 
   /* (_smg) Brans-Dicke started at rest: place phi' on the radiation-era
      attractor instead. On the attractor phi' is constant in conformal time,
