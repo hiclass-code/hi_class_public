@@ -194,6 +194,18 @@ int perturbations_tests_smg(
 
 
   if (ppt->method_qs_smg == automatic) {
+    /* Check the full history since alpha_H can vanish at either endpoint. */
+    if (ppt->has_scalars) {
+      for (int i = 0; i < pba->bt_size; ++i) {
+        if (pba->background_table[i*pba->bg_size + pba->index_bg_beyond_horndeski_smg] != 0.) {
+          fprintf(stderr, "WARNING: Automatic QS for beyond-Horndeski models (nonzero alpha_H) "
+                  "may require stricter thresholds than the defaults, especially for the Weyl potential. "
+                  "Check accuracy against method_qs_smg = fully_dynamic.\n");
+          break;
+        }
+      }
+    }
+
     /*
     * At least at some initial time (ppr->a_ini_test_qs_smg) all k modes
     * should have the same qs_smg approximation status. This time is by
