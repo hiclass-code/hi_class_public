@@ -5939,6 +5939,7 @@ int input_select_perturbations_evolver(struct file_content * pfc,
       (pba->Omega0_scf != 0.) ||
       (pba->Omega0_idr != 0.) ||
       (pba->Omega0_idm != 0.) ||
+      (pba->Omega0_smg != 0.) ||
       (ppt->has_perturbed_recombination == _TRUE_) ||
       (ppt->has_vectors == _TRUE_))
     return _SUCCESS_;
