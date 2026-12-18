@@ -166,6 +166,22 @@ int perturbations_tests_smg(
              ppt->error_message,
              "Asked for scalar modified gravity AND Newtonian gauge. Not yet implemented");
 
+  /* The 00 reconstruction divides by 2-alpha_B. Choose the evolution
+     equation before allocating any mode vectors. Scan the full background
+     since the stability extrema only cover the stability-test interval. */
+  if (ppt->has_scalars && !ppt->get_h_from_trace) {
+    const double initial_bra = pba->background_table[pba->index_bg_braiding_smg];
+    for (int i = 0; i < pba->bt_size; ++i) {
+      const double bra = pba->background_table[i*pba->bg_size + pba->index_bg_braiding_smg];
+      if (bra == 2. || (bra < 2.) != (initial_bra < 2.)) {
+        ppt->get_h_from_trace = _TRUE_;
+        fprintf(stderr, "WARNING: alpha_B reaches or crosses 2. Automatically enabling "
+                "get_h_from_trace = yes to avoid singular reconstruction of h' from Einstein 00.\n");
+        break;
+      }
+    }
+  }
+
   class_test(ppr->a_ini_test_qs_smg < ppr->a_ini_over_a_today_default,
              ppt->error_message,
              "The initial time for testing the QS approximation (qs_smg) must be larger than the background initial time (a_ini_test_qs_smg>=a_ini_over_a_today_default).");
@@ -464,6 +480,8 @@ int perturbations_get_h_prime_ic_from_00_smg(
   double p_smg = ppw->pvecback[pba->index_bg_p_smg];
   double kin = ppw->pvecback[pba->index_bg_kineticity_smg];
   double bra = ppw->pvecback[pba->index_bg_braiding_smg];
+  class_test(bra == 2., pba->error_message,
+             "Cannot initialize h' from Einstein 00 at alpha_B = 2 for k=%g, a=%g.", k, a);
   /* NOTE: this could be rewritten this equation with A and B variables */
   ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] = (-4. * pow(H, -1) * pow(k, 2) * eta / a - 6. * pow(H, -1) * pow(M2, -1) * delta_rho_tot * a + 2. * H * (3. * bra + kin) * ppw->pv->y[ppw->pv->index_pt_x_prime_smg] * a + (2. * bra * pow(k, 2) + (-18. + 15. * bra + 2. * kin) * rho_smg * pow(a, 2) + (-18. * DelM2 + 15. * bra * M2 + 2. * kin * M2) * rho_tot * pow(M2, -1) * pow(a, 2) + (-2. * DelM2 + bra * M2) * 9. * pow(M2, -1) * p_tot * pow(a, 2) + 9. * (-2. + bra) * p_smg * pow(a, 2)) * ppw->pv->y[ppw->pv->index_pt_x_smg]) * pow(-2. + bra, -1);
 

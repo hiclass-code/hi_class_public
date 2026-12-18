@@ -6674,7 +6674,8 @@ int perturbations_initial_conditions(struct precision * ppr,
           + ppw->pvecback[pba->index_bg_rho_b]*ppw->pv->y[ppw->pv->index_pt_delta_b]
           + ppw->pvecback[pba->index_bg_rho_cdm]*ppw->pv->y[ppw->pv->index_pt_delta_cdm];
         if(pba->has_smg == _TRUE_) {
-          perturbations_get_h_prime_ic_from_00_smg(pba, ppw, k, eta, delta_rho_tot);
+          class_call(perturbations_get_h_prime_ic_from_00_smg(pba, ppw, k, eta, delta_rho_tot),
+                     pba->error_message, ppt->error_message);
         }
         else {
           ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] = (2.*pow(k, 2)*eta + 3.*a*a*delta_rho_tot)/a/ppw->pvecback[pba->index_bg_H];
@@ -8987,7 +8988,7 @@ int perturbations_sources(
      class_test(
        fabs(check_einstein00)>ppr->tol_einstein00_reldev,
        ppt->error_message,
-       "The Einstein 00 equation is not satisfied at a=%e and k=%e. Try to set get_h_from_trace==FALSE to get a consistent evolution. Otherwise you can increase tol_einstein00_reldev if you can tolerate larger deviations to this equation.", a, k);
+       "The Einstein 00 equation is not satisfied at a=%e and k=%e. Check the integration accuracy and approximation settings.", a, k);
     }
 
     /** - --> compute quantities depending on approximation schemes */
