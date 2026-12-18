@@ -994,66 +994,18 @@ int perturbations_switch_approximation_qs_smg(
 }
 
 
-/**
- * Calculate the functions necessary for the qs_smg approximation
- * scheme at k and tau. The approximation value returned is
- * independent of the history of the perturbations, i.e. corrections
- * due to damped oscillations are not taken into account.
- *
- * This is used both in:
- * - the algorithm for the qs_smg scheme
- * - as a standalone function to debug
- *
- * @param ppr              Input: pointer to precision structure
- * @param pba              Input: pointer to background structure
- * @param ppt              Input: pointer to perturbation structure
- * @param k                Input: k mode
- * @param tau              Input: conformal time
- * @param mass2            Output: squared mass of the scalar field
- * @param mass2_p          Output: derivative of the squared mass of the scalar field
- * @param rad2             Output: squared "radiation" mass
- * @param friction         Output: friction term
- * @param slope            Output: slope of oscillations term
- * @param approx           Output: approximation status qs_smg (0->FD, 1->QS)
- * @return the error status
- */
-int perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                                   struct precision * ppr,
-                                                   struct background * pba,
-                                                   struct perturbations * ppt,
-                                                   double k,
-                                                   double tau,
-                                                   double *mass2,
-                                                   double *mass2_p,
-                                                   double *rad2,
-                                                   double *friction,
-                                                   double *slope,
-                                                   short *approx
-                                                   ) {
+/* Evaluate the QS criteria using caller-owned interpolation storage. */
+static int perturbations_qs_evaluate_smg(
+    struct precision * ppr, struct background * pba, struct perturbations * ppt,
+    double k, double tau, double tau_fd, double * pvecback,
+    enum interpolation_method inter_mode, int * last_index,
+    double * mass2, double * mass2_p, double * rad2, double * friction,
+    double * slope, short * approx) {
 
-  /* Definition of local variables */
   double mass2_qs, mass2_qs_p, rad2_qs, friction_qs, slope_qs;
-  double tau_fd;
-  short proposal;
-  double * pvecback;
-  int first_index_back;
 
-  class_alloc(pvecback,pba->bg_size*sizeof(double),ppt->error_message);
-
-  class_call_except(background_at_tau(pba,
-                               tau,
-                               normal_info,
-                               inter_normal,
-                               &first_index_back,
-                               pvecback),
-             pba->error_message,
-             ppt->error_message, free(pvecback));
-
-  class_call_except(background_tau_of_z(pba,
-                                ppr->z_fd_qs_smg,
-                                &tau_fd),
-            pba->error_message,
-            ppt->error_message, free(pvecback));
+  class_call(background_at_tau(pba, tau, normal_info, inter_mode, last_index, pvecback),
+             pba->error_message, ppt->error_message);
 
   double delM2, M2, kin, bra, ten, run, beh;
   double res, cD, cK, cB, cH;
@@ -1073,7 +1025,7 @@ int perturbations_qs_functions_at_tau_and_k_qs_smg(
   rho_smg = pvecback[pba->index_bg_rho_smg];
   p_smg = pvecback[pba->index_bg_p_smg];
 
-  class_call_except(
+  class_call(
           get_gravity_coefficients_smg(
                   pba, ppt, pvecback,
                   &delM2, &M2, &kin, &bra, &ten, &run, &beh, &res,
@@ -1083,7 +1035,7 @@ int perturbations_qs_functions_at_tau_and_k_qs_smg(
                   &cH_p, &c0_p, &c9_p, &c10_p, &c12_p, &c13_p
                   ),
           ppt->error_message,
-          ppt->error_message, free(pvecback));
+          ppt->error_message);
 
 
   mass2_qs = - (
@@ -1121,24 +1073,64 @@ int perturbations_qs_functions_at_tau_and_k_qs_smg(
   *friction = friction_qs;
   *slope = slope_qs;
 
-  //Approximation
-  if ((mass2_qs > pow(ppr->trigger_mass_qs_smg,2)) && (rad2_qs > pow(ppr->trigger_rad_qs_smg,2))) {
-    proposal = _TRUE_;
-  }
-  else {
-    proposal = _FALSE_;
-  }
-  if (tau <= tau_fd) {
-    *approx = proposal;
-  }
-  else {
-    *approx = _FALSE_;
-  }
-
-  free(pvecback);
+  *approx = (tau <= tau_fd &&
+             mass2_qs > pow(ppr->trigger_mass_qs_smg,2) &&
+             rad2_qs > pow(ppr->trigger_rad_qs_smg,2));
 
   return _SUCCESS_;
+}
 
+
+/**
+ * Calculate the functions necessary for the qs_smg approximation
+ * scheme at k and tau. The approximation value returned is
+ * independent of the history of the perturbations, i.e. corrections
+ * due to damped oscillations are not taken into account.
+ *
+ * This is used both in:
+ * - the algorithm for the qs_smg scheme
+ * - as a standalone function to debug
+ *
+ * @param ppr              Input: pointer to precision structure
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param k                Input: k mode
+ * @param tau              Input: conformal time
+ * @param mass2            Output: squared mass of the scalar field
+ * @param mass2_p          Output: derivative of the squared mass of the scalar field
+ * @param rad2             Output: squared "radiation" mass
+ * @param friction         Output: friction term
+ * @param slope            Output: slope of oscillations term
+ * @param approx           Output: approximation status qs_smg (0->FD, 1->QS)
+ * @return the error status
+ */
+int perturbations_qs_functions_at_tau_and_k_qs_smg(
+                                                   struct precision * ppr,
+                                                   struct background * pba,
+                                                   struct perturbations * ppt,
+                                                   double k,
+                                                   double tau,
+                                                   double *mass2,
+                                                   double *mass2_p,
+                                                   double *rad2,
+                                                   double *friction,
+                                                   double *slope,
+                                                   short *approx
+                                                   ) {
+
+  double tau_fd;
+  double * pvecback;
+  int last_index = 0;
+
+  class_call(background_tau_of_z(pba, ppr->z_fd_qs_smg, &tau_fd),
+             pba->error_message, ppt->error_message);
+  class_alloc(pvecback, pba->bg_size*sizeof(double), ppt->error_message);
+  class_call_except(perturbations_qs_evaluate_smg(ppr, pba, ppt, k, tau, tau_fd,
+                                                  pvecback, inter_normal, &last_index,
+                                                  mass2, mass2_p, rad2, friction, slope, approx),
+                    ppt->error_message, ppt->error_message, free(pvecback));
+  free(pvecback);
+  return _SUCCESS_;
 }
 
 
@@ -1375,15 +1367,31 @@ int sample_approximation_qs_smg(
   double tau = tau_ini;
   double delta_tau = (tau_end - tau_ini)/ppr->n_max_qs_smg;
   int count = 0;
+  int last_index = 0;
+  double tau_fd;
+  double * pvecback;
 
+  class_call(background_tau_of_z(pba, ppr->z_fd_qs_smg, &tau_fd),
+             pba->error_message, ppt->error_message);
+  class_alloc(pvecback, pba->bg_size*sizeof(double), ppt->error_message);
 
-  /* Scan the time evolution and build several arrays containing
-  * interesting quantities for the quasi-static approximation */
   while (tau < tau_end && count < *size_sample) {
 
-    class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k, tau,
-               &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx),
-               ppt->error_message, ppt->error_message);
+    /* Keep the original time grid and its first sample past the cutoff.
+       The remaining interval is fully dynamical and its slope is unused. */
+    if (tau > tau_fd) {
+      tau_sample[count] = tau;
+      slope_sample[count] = 0.;
+      approx_sample[count] = _FALSE_;
+      count++;
+      break;
+    }
+
+    class_call_except(perturbations_qs_evaluate_smg(ppr, pba, ppt, k, tau, tau_fd,
+                                                    pvecback, count == 0 ? inter_normal : inter_closeby,
+                                                    &last_index, &mass2_qs, &mass2_qs_p, &rad2_qs,
+                                                    &friction_qs, &slope_qs, &approx),
+                      ppt->error_message, ppt->error_message, free(pvecback));
 
     tau_sample[count] = tau;
     slope_sample[count] = slope_qs;
@@ -1398,6 +1406,7 @@ int sample_approximation_qs_smg(
 
   }
 
+  free(pvecback);
   *size_sample = count;
 
   return _SUCCESS_;
