@@ -45,6 +45,7 @@ int main(int argc, char **argv) {
 
   if (background_init(&pr,&ba) == _FAILURE_) {
     printf("\n\nError running background_init \n=>%s\n",ba.error_message);
+    background_free_input(&ba);
     return _FAILURE_;
   }
 

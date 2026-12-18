@@ -159,9 +159,12 @@ int background_gravity_functions_smg(
     double R1 = pvecback[pba->index_bg_R1_smg];
     double R2 = pvecback[pba->index_bg_R2_smg];
 
-    class_test_except((P1*R0 - P0*R1) == 0 ,
+    /* NOTE: pvecback and pvecback_B are owned by the caller (ultimately
+     * background_solve/background_initial_conditions), which already
+     * frees them on failure of this call chain; freeing them here too
+     * caused a double free when this degenerate case was hit. */
+    class_test((P1*R0 - P0*R1) == 0 ,
 	       pba->error_message,
-         free(pvecback);free(pvecback_B),
                "scalar field mixing with metric has degenerate denominator at a = %e, phi = %e, phi_prime = %e \n with P1 = %e, R0 =%e, P0=%e, R1=%e, \n H=%e, E0=%e, E1=%e, E2=%e, E3=%e",
 	       a,pvecback[pba->index_bg_phi_smg],pvecback[pba->index_bg_phi_prime_smg], P1, R0, P0, R1,
 	       pvecback[pba->index_bg_H],E0,E1,E2,E3);
