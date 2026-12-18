@@ -63,17 +63,25 @@ Use the Python interface:
 
 ```python
 from hiclassy import HiClass
+
+cosmo = HiClass()
+cosmo.set({"output": "mPk"})
+cosmo.compute()
+print(cosmo.get_pk_all(0.1, 0., pk_output="linear"))  # k in 1/Mpc, P in Mpc³
+cosmo.struct_cleanup()
 ```
 
-Since 9 February 2026, the wrapper uses `hiclassy` and `HiClass`. To adapt a standard CLASS Python script, replace `from classy import Class` with `from hiclassy import HiClass` and `Class()` with `HiClass()`. The standard methods of the corresponding CLASS version keep the same names and calling conventions; `HiClass` adds methods for modified gravity. See the [Python wrapper guide](https://github.com/hiclass-code/hi_class_public/wiki/Python-wrapper) for examples and conventions.
+The default build combines generated CLASS bindings with the Python `HiClass` interface. To adapt a CLASS script, replace `from classy import Class` with `from hiclassy import HiClass` and construct `HiClass()`. See the [Python wrapper guide](https://github.com/hiclass-code/hi_class_public/wiki/Python-wrapper) for modified gravity methods.
 
-hi_class currently uses the manually written Python wrapper. Integration of the automatic CLASS wrapper is in progress.
-
-If you want to use the C executable instead, you can run:
+To run the standalone executable from the repository root, choose one input file per run.
 
 ```bash
-./class explanatory.ini
+mkdir -p output
+./class hi_class.ini
+./class gravity_models/galileon_5.ini
 ```
+
+For scalar modified gravity, use a flat background and synchronous gauge. Full dynamics is the default (`method_qs_smg = fully_dynamic`). If you select `automatic` for a beyond-Horndeski model with nonzero α_H, compare the observables you need against full dynamics, especially the Weyl potential.
 
 ### Input files and precision settings
 
@@ -85,7 +93,7 @@ You can pass a separate precision file alongside your input file. For example, r
 ./class default.ini cl_permille.pre
 ```
 
-You can also set precision parameters directly in your `.ini` file.
+For unlensed TT at 2 ≤ ℓ ≤ 150, try `low_ell_TT.pre`. Define each precision key only once across the two files. For example, remove `perturbations_sampling_stepsize` from a copy of `hi_class.ini` before using that copy with this precision file.
 
 ## Citing hi_class
 
