@@ -1254,8 +1254,7 @@ int perturbations_refresh_qs_smg(struct perturbations_parameters_and_workspace *
 
 
 /**
- * Assign the proper initial conditions when switching from
- * quasi_static to fully_dynamic in smg_qs.
+ * Transfer the scalar perturbation state across approximation switches.
  *
  * @param ppw              Input: pointer to perturbation workspace structure
  * @param ppv              Input/Output: pointer to perturbation vector structure
@@ -1270,13 +1269,30 @@ int perturbations_vector_init_qs_smg(
 
   int qs_array_smg[] = _VALUES_QS_SMG_FLAGS_;
 
-  //pass the values only if the order is correct
+  const int was_qs = qs_array_smg[pa_old[ppw->index_ap_qs_smg]];
+  const int is_qs = qs_array_smg[ppw->approx[ppw->index_ap_qs_smg]];
+  const struct perturbations_vector *old = ppw->pv;
 
-  if ((qs_array_smg[pa_old[ppw->index_ap_qs_smg]] == _TRUE_) && (qs_array_smg[ppw->approx[ppw->index_ap_qs_smg]] == _FALSE_)) {
+  /* CLASS switches one approximation at a time. At a QS transition only
+   * x and x' enter or leave the vector. Copy both contiguous ranges around
+   * them to retain all active hierarchies (photons, idr, ur and ncdm),
+   * independently of their current multipole and momentum truncations. */
+  if (was_qs != is_qs) {
+    const struct perturbations_vector *fd = is_qs ? old : ppv;
+    const int first = fd->index_pt_x_smg;
+    const int after = fd->index_pt_x_prime_smg + 1;
+
+    memcpy(ppv->y, old->y, first * sizeof(double));
+    memcpy(ppv->y + (is_qs ? first : after),
+           old->y + (was_qs ? first : after),
+           (fd->pt_size - after) * sizeof(double));
+  }
+
+  if (was_qs && !is_qs) {
     ppv->y[ppv->index_pt_x_smg] = ppw->pvecmetric[ppw->index_mt_x_smg];
     ppv->y[ppv->index_pt_x_prime_smg] = ppw->pvecmetric[ppw->index_mt_x_prime_smg];
   }
-  else if (qs_array_smg[ppw->approx[ppw->index_ap_qs_smg]] == _FALSE_) {
+  else if (!is_qs) {
     ppv->y[ppv->index_pt_x_smg] = ppw->pv->y[ppw->pv->index_pt_x_smg];
     ppv->y[ppv->index_pt_x_prime_smg] = ppw->pv->y[ppw->pv->index_pt_x_prime_smg];
   }
