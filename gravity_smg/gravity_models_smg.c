@@ -907,22 +907,24 @@ int gravity_models_get_Gs_smg(
     double c2 = pow(pba->parameters_smg[3], 2);
     double p = pba->parameters_smg[4];
     double n = pba->parameters_smg[5];
-    double V, V_phi;
-    double x = tanh(phi/(sqrt(6*alpha)));
-    double y = sinh(sqrt(2/(3*alpha))*phi);
+    double x = tanh(phi/sqrt(6.*alpha));
     double dx = (1.-x*x)/sqrt(6.*alpha);
     double d2x = -2.*x*dx/sqrt(6.*alpha);
-    V = alpha* c2 * pow(x,p)/pow(1+x, 2*n);
 
-    V_phi = sqrt(2*alpha/3)*c2* pow(x,p)* (p +(p-2*n)*x)/(y * pow(1+x,2*n +1));
+    /* Differentiate x^p separately to avoid zero times a negative power at x=0. */
+    double xp = pow(x,p);
+    double xp_x = (p == 0.) ? 0. : p*pow(x,p-1.);
+    double xp_xx = (p == 0. || p == 1.) ? 0. : p*(p-1.)*pow(x,p-2.);
+    double prefactor = alpha*c2*pow(1.+x,-2.*n);
+    double V = prefactor*xp;
+    double V_x = prefactor*(xp_x - 2.*n*xp/(1.+x));
+    double V_xx = prefactor*(xp_xx - 4.*n*xp_x/(1.+x)
+                             + 2.*n*(2.*n+1.)*xp/((1.+x)*(1.+x)));
 
+    /* Apply the chain rule to V(x(phi)). */
     pgf->G2 = X - V;
     pgf->G2_X = 1.;
-    pgf->G2_phi = -V_phi;
-    /* Differentiate V(x(phi)) twice. Avoid dividing by x near the minimum. */
-    double V_x = alpha*c2*pow(x,p-1.)*pow(1.+x,-2.*n-1.)*(p+(p-2.*n)*x);
-    double V_xx = alpha*c2*pow(x,p-2.)*pow(1.+x,-2.*n-2.)*
-      (p*(p-1.) + 2.*p*(p-1.-2.*n)*x + (p-2.*n)*(p-2.*n-1.)*x*x);
+    pgf->G2_phi = -V_x*dx;
     pgf->G2_phiphi = -(V_xx*dx*dx + V_x*d2x);
 
    class_test((phi < 0. ) && ( phi_prime > 0 )
@@ -1038,6 +1040,7 @@ int gravity_models_get_Gs_smg(
     pgf->G4 = Cc/2.;
     pgf->G4_phi = Cprime/2.;
     pgf->G4_phiphi = Cprime2/2.;
+    pgf->G4_phiphiphi = beta*Cprime2/2.;
 
   }
 
@@ -1063,6 +1066,9 @@ int gravity_models_get_Gs_smg(
 
     pgf->G3_X = npow*ngpow*pow(X,npow-1)/pow(H0,2*npow);
     pgf->G3_XX = npow*(npow-1.)*ngpow*pow(X,npow-2)/pow(H0,2*npow);
+    /* Avoid zero times a singular power at X = 0 for linear and quadratic G3. */
+    pgf->G3_XXX = (npow == 1. || npow == 2.) ? 0. :
+      npow*(npow-1.)*(npow-2.)*ngpow*pow(X,npow-3.)/pow(H0,2*npow);
 
   }
 
