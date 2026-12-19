@@ -126,6 +126,7 @@ int get_x_x_prime_qs_smg(struct precision * ppr,
                          struct background * pba,
                          struct perturbations * ppt,
                          struct perturbations_workspace * ppw,
+                         const double * y,
                          double k,
                          double * x_qs_smg,
                          double * x_prime_qs_smg);

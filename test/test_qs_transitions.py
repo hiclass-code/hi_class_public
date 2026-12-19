@@ -14,6 +14,9 @@ class QSTransitionTest(unittest.TestCase):
     def spectra(self, method, extra):
         example = (REPO / "gravity_models/galileon_4nu.ini").read_text()
         settings = example.split("output =")[0]
+        overrides = {line.split("=")[0].strip() for line in extra.splitlines() if "=" in line}
+        settings = "\n".join(line for line in settings.splitlines()
+                             if line.split("=")[0].strip() not in overrides)
         with tempfile.TemporaryDirectory() as directory:
             ini = Path(directory) / "test.ini"
             ini.write_text(settings + f"""
@@ -49,6 +52,13 @@ method_qs_smg = {method}
 
     def test_neutrino_fluid(self):
         self.compare("")
+
+    def test_neutrino_pressure_with_trace(self):
+        # Exercise the h-prime formulation with two different neutrino masses.
+        self.compare("""get_h_from_trace = yes
+N_ncdm = 2
+deg_ncdm = 2, 1
+m_ncdm = 0.15, 0.178626""")
 
     def test_active_hierarchies(self):
         # Keep photons, ur, idr and the momentum-dependent ncdm hierarchy active.
