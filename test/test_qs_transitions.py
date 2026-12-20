@@ -50,6 +50,19 @@ method_qs_smg = {method}
             for k, power in powers.items():
                 self.assertLess(abs(automatic[name][k] / power - 1), 1e-3, (name, k))
 
+    def test_deltaphi_rejects_qs(self):
+        for model, option in (("galileon_4nu", "use_pert_var_deltaphi_smg = yes"),
+                              ("quintessence_tracker", "")):
+            example = (REPO / "gravity_models" / f"{model}.ini").read_text()
+            for method in ("automatic", "quasi_static", "quasi_static_debug"):
+                with self.subTest(model=model, method=method), tempfile.TemporaryDirectory() as directory:
+                    ini = Path(directory) / "test.ini"
+                    ini.write_text(example + f"\n{option}\nmethod_qs_smg = {method}\n")
+                    run = subprocess.run([str(CLASS), str(ini)], cwd=directory, text=True,
+                                         capture_output=True, timeout=30)
+                    self.assertNotEqual(run.returncode, 0)
+                    self.assertIn("Set method_qs_smg = fully_dynamic", run.stdout + run.stderr)
+
     def test_neutrino_fluid(self):
         self.compare("")
 

@@ -172,6 +172,14 @@ int input_read_parameters_smg(
     if (!has_deltaphi_option && pba->gravity_model_smg == quintessence_tracker)
       ppt->use_pert_var_deltaphi_smg = _TRUE_;
 
+    class_test(ppt->use_pert_var_deltaphi_smg &&
+               (ppt->method_qs_smg == automatic ||
+                ppt->method_qs_smg == quasi_static ||
+                ppt->method_qs_smg == quasi_static_debug),
+               errmsg,
+               "The quasi-static approximation is unavailable for delta_phi "
+               "(use_pert_var_deltaphi_smg = yes). Set method_qs_smg = fully_dynamic.");
+
   }
   else {
     //if no self-consistent evolution, need a parameterization for Omega_smg
