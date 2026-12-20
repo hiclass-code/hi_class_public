@@ -106,6 +106,16 @@ int input_read_parameters_smg(
     }
   }
 
+  if (ppt->method_qs_smg == automatic ||
+      ppt->method_qs_smg == fully_dynamic_debug ||
+      ppt->method_qs_smg == quasi_static_debug) {
+    class_test(ppr->n_min_qs_smg < 2 || ppr->n_max_qs_smg < ppr->n_min_qs_smg,
+               errmsg,
+               "QS sampling requires 2 <= n_min_qs_smg <= n_max_qs_smg (got %d and %d). "
+               "Use integers without scientific notation, e.g. 100 and 10000.",
+               ppr->n_min_qs_smg, ppr->n_max_qs_smg);
+  }
+
   int has_deltaphi_option;
   class_call(parser_read_string(pfc, "use_pert_var_deltaphi_smg", &string1, &has_deltaphi_option, errmsg),
              errmsg,
