@@ -476,6 +476,7 @@ int perturbations_print_variables_smg(
  */
 int perturbations_get_h_prime_ic_from_00_smg(
                                              struct background * pba,
+                                             struct perturbations * ppt,
                                              struct perturbations_workspace * ppw,
                                              double k,
                                              double eta,
@@ -494,7 +495,24 @@ int perturbations_get_h_prime_ic_from_00_smg(
   double bra = ppw->pvecback[pba->index_bg_braiding_smg];
   class_test(bra == 2., pba->error_message,
              "Cannot initialize h' from Einstein 00 at alpha_B = 2 for k=%g, a=%g.", k, a);
-  /* NOTE: this could be rewritten this equation with A and B variables */
+  const int qs_flags[] = _VALUES_QS_SMG_FLAGS_;
+  if (qs_flags[ppw->approx[ppw->index_ap_qs_smg]]) {
+    /* There are no integrated field slots in QS. Initialise the metric
+     * from the radiation solution, as in the superhorizon QS test. */
+    ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] =
+      (2.*k*k*eta + 3.*a*a*delta_rho_tot/M2)/(a*H);
+    return _SUCCESS_;
+  }
+  if (ppt->use_pert_var_deltaphi_smg) {
+    const double *bg = ppw->pvecback;
+    const double Hc = a*H;
+    ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] = 4./(2.-bra)*(
+      1.5*delta_rho_tot*a/H/M2 + (1.+bg[pba->index_bg_beyond_horndeski_smg])*k*k*eta/Hc
+      - bg[pba->index_bg_C14_smg]*ppw->pv->y[ppw->pv->index_pt_x_prime_smg]
+      - (bg[pba->index_bg_C15_smg]*k*k/Hc + bg[pba->index_bg_C16_smg]*Hc)
+        *ppw->pv->y[ppw->pv->index_pt_x_smg]);
+    return _SUCCESS_;
+  }
   ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] = (-4. * pow(H, -1) * pow(k, 2) * eta / a - 6. * pow(H, -1) * pow(M2, -1) * delta_rho_tot * a + 2. * H * (3. * bra + kin) * ppw->pv->y[ppw->pv->index_pt_x_prime_smg] * a + (2. * bra * pow(k, 2) + (-18. + 15. * bra + 2. * kin) * rho_smg * pow(a, 2) + (-18. * DelM2 + 15. * bra * M2 + 2. * kin * M2) * rho_tot * pow(M2, -1) * pow(a, 2) + (-2. * DelM2 + bra * M2) * 9. * pow(M2, -1) * p_tot * pow(a, 2) + 9. * (-2. + bra) * p_smg * pow(a, 2)) * ppw->pv->y[ppw->pv->index_pt_x_smg]) * pow(-2. + bra, -1);
 
   return _SUCCESS_;
@@ -1397,33 +1415,14 @@ static void qs_pressure_derivative_smg(const struct background *pba,
   }
 }
 
-/**
- * Return the scalar field perturbation and its derivative
- * in the QS regime.
- *
- * @param ppr              Input: pointer to precision structure
- * @param pba              Input: pointer to background structure
- * @param ppt              Input: pointer to perturbation structure
- * @param ppw              Input: pointer to perturbation workspace structure
- * @param y                Current perturbation state
- * @param k                Input: k mode
- * @param x_qs_smg         Output: quasi static scalar field
- * @param x_prime_qs_smg   Output: quasi static scalar field derivative
- * @return the error status
- */
-int get_x_x_prime_qs_smg(
-                         struct precision * ppr,
-                         struct background * pba,
-                         struct perturbations * ppt,
-                         struct perturbations_workspace * ppw,
-                         const double * y,
-                         double k,
-                         double * x_qs_smg,
-                         double * x_prime_qs_smg
-                         ){
-
+/* Pressure sources are supplied separately so the initial radiation test
+ * does not read species hierarchies before they have been initialised. */
+static int solve_qs_smg(struct background *pba, struct perturbations *ppt,
+                        struct perturbations_workspace *ppw, double k,
+                        double pressure_weight, double pressure_source,
+                        double *x_qs_smg, double *x_prime_qs_smg) {
   double k2 = k*k;
-  double pressure_weight, pressure_source, rho_tot, rho_smg, p_tot, p_smg;
+  double rho_tot, rho_smg, p_tot, p_smg;
   double a, H, delM2, M2, kin, bra, ten, run, beh;
   double res, cD, cK, cB, cH;
   double c0, c1, c2, c3, c4, c5, c6, c7, c8;
@@ -1435,7 +1434,6 @@ int get_x_x_prime_qs_smg(
 
   a = ppw->pvecback[pba->index_bg_a];
   H = ppw->pvecback[pba->index_bg_H];
-  qs_pressure_derivative_smg(pba, ppw, y, k, &pressure_weight, &pressure_source);
   rho_tot = ppw->pvecback[pba->index_bg_rho_tot_wo_smg];
   rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
   p_tot = ppw->pvecback[pba->index_bg_p_tot_wo_smg];
@@ -1509,6 +1507,36 @@ int get_x_x_prime_qs_smg(
   *x_prime_qs_smg = x_prime_qs_smg_num/x_prime_qs_smg_den;
 
   return _SUCCESS_;
+}
+
+/**
+ * Return the scalar field perturbation and its derivative
+ * in the QS regime.
+ *
+ * @param ppr              Input: pointer to precision structure
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param ppw              Input: pointer to perturbation workspace structure
+ * @param y                Current perturbation state
+ * @param k                Input: k mode
+ * @param x_qs_smg         Output: quasi static scalar field
+ * @param x_prime_qs_smg   Output: quasi static scalar field derivative
+ * @return the error status
+ */
+int get_x_x_prime_qs_smg(
+                         struct precision * ppr,
+                         struct background * pba,
+                         struct perturbations * ppt,
+                         struct perturbations_workspace * ppw,
+                         const double * y,
+                         double k,
+                         double * x_qs_smg,
+                         double * x_prime_qs_smg
+                         ){
+
+  double weight, source;
+  qs_pressure_derivative_smg(pba, ppw, y, k, &weight, &source);
+  return solve_qs_smg(pba, ppt, ppw, k, weight, source, x_qs_smg, x_prime_qs_smg);
 }
 
 
@@ -1998,6 +2026,106 @@ static double calc_extfld_ampl_smg(const struct background *pba, const double *b
   return -B3_smg/den4;
 }
 
+/* Superhorizon external-field solution in the delta_phi basis.
+ * In radiation domination h ~ tau^n, Hc = aH ~ 1/tau. Write u = delta_phi,
+ * v = u'/Hc. At leading order the 00 and trace equations give
+ *   P + (1+alpha_H) E = (2-alpha_B) n h/2 + 2 C14 v + 2 C16 u
+ *   -K P + C1 E = n [D(n-1)-C2] h + C4 v + C6 u
+ * with P = 9 delta_p/(M2 H^2), E = 2 k^2 eta/Hc^2 and K,D in field units.
+ * Eliminate (B P - C10 E)/2 in the scalar equation. No division by phi'. */
+struct field_ic_smg {
+  double friction, mass, source;
+};
+
+static int field_ic_coefficients_smg(const struct background *pba, const double *bg,
+                                     int n, struct field_ic_smg *ic, ErrorMsg error) {
+  const double K = bg[pba->index_bg_kineticity_over_phiphi_smg];
+  const double D = bg[pba->index_bg_kinetic_D_over_phiphi_smg];
+  const double B = bg[pba->index_bg_braiding_over_phi_smg];
+  const double bra = bg[pba->index_bg_braiding_smg];
+  const double F = 1. + bg[pba->index_bg_beyond_horndeski_smg];
+  const double C1 = bg[pba->index_bg_C1_smg];
+  const double C10 = bg[pba->index_bg_C10_smg];
+  const double det = C1 + F*K;
+  class_test(det == 0. || D == 0., error,
+             "Singular delta_phi attractor at a=%g (D=%g, determinant=%g).",
+             bg[pba->index_bg_a], D, det);
+  const double energy = (B*C1 - C10*K)/(2.*det);
+  const double trace = -(B*F + C10)/(2.*det);
+  ic->friction = -(bg[pba->index_bg_C11_smg] + 2.*energy*bg[pba->index_bg_C14_smg]
+                   + trace*bg[pba->index_bg_C4_smg])/D;
+  ic->mass = -(bg[pba->index_bg_C12_smg] + 2.*energy*bg[pba->index_bg_C16_smg]
+               + trace*bg[pba->index_bg_C6_smg])/D;
+  ic->source = n*(-bg[pba->index_bg_C9_smg] + energy*(2.-bra)/2.
+                  + trace*(D*(n-1.) - bg[pba->index_bg_C2_smg]))/D;
+  class_test(!isfinite(ic->source) || !isfinite(ic->friction) || !isfinite(ic->mass),
+             error, "Non-finite delta_phi attractor coefficients at a=%g.", bg[pba->index_bg_a]);
+  return _SUCCESS_;
+}
+
+/* Estimate the local time dependence of the driving term from the two
+ * bracketing background rows. The source need not scale as tau in field
+ * units (e.g. it scales as tau^4 for a thawing canonical field). */
+static int field_ic_source_smg(const struct background *pba, const double *bg, int n,
+                               struct field_ic_smg *ic, double *slope, double *deriv,
+                               ErrorMsg error) {
+  const double loga = log(bg[pba->index_bg_a]);
+  int lo = 0, hi = pba->bt_size-1;
+  while (hi-lo > 1) {
+    int mid = lo + (hi-lo)/2;
+    if (pba->loga_table[mid] <= loga) lo = mid;
+    else hi = mid;
+  }
+  struct field_ic_smg left, right;
+  class_call(field_ic_coefficients_smg(pba, bg, n, ic, error), error, error);
+  class_call(field_ic_coefficients_smg(pba, pba->background_table + lo*pba->bg_size, n, &left, error), error, error);
+  class_call(field_ic_coefficients_smg(pba, pba->background_table + hi*pba->bg_size, n, &right, error), error, error);
+  const double step = pba->loga_table[hi]-pba->loga_table[lo];
+  *deriv = (right.source-left.source)/step;
+  *slope = (left.source != 0. && right.source != 0. && signbit(left.source)==signbit(right.source))
+    ? (log(fabs(right.source))-log(fabs(left.source)))/step : NAN;
+  return _SUCCESS_;
+}
+
+static int set_external_field_ic_smg(struct precision *ppr, struct background *pba,
+                                     struct perturbations *ppt, struct perturbations_workspace *ppw,
+                                     double tau, int n, double h, int add) {
+  const double *bg = ppw->pvecback;
+  const double Hc = bg[pba->index_bg_a]*bg[pba->index_bg_H];
+  double u, up;
+  if (ppt->use_pert_var_deltaphi_smg) {
+    struct field_ic_smg ic;
+    double slope, deriv;
+    class_call(field_ic_source_smg(pba, bg, n, &ic, &slope, &deriv, ppt->error_message),
+               ppt->error_message, ppt->error_message);
+    /* At a source zero use S(a) = S0 + dS/dln(a) (a/a0-1), rather
+     * than a singular logarithmic derivative. Solve each power separately. */
+    const int linear = !isfinite(slope);
+    u = up = 0.;
+    for (int j=0; j <= linear; ++j) {
+      const double q = n + (linear ? j : slope);
+      const double source = linear ? (j ? deriv : ic.source-deriv) : ic.source;
+      if (source == 0.) continue;
+      double den = q*(q-1.+ic.friction) + ic.mass;
+      const double floor = ppr->pert_ic_regulator_smg*(fabs(ic.friction)+fabs(ic.mass));
+      if (fabs(den) < floor) den = copysign(floor,den);
+      class_test(den == 0., ppt->error_message, "Resonant delta_phi attractor for n=%d.", n);
+      const double term = h*source/den;
+      u += term;
+      up += Hc*q*term;
+    }
+  }
+  else {
+    u = 2.*h*tau*calc_extfld_ampl_smg(pba, bg, n, ppr->pert_ic_regulator_smg);
+    up = (n+1)*Hc*u;
+  }
+  const int ix = ppw->pv->index_pt_x_smg;
+  const int ip = ppw->pv->index_pt_x_prime_smg;
+  ppw->pv->y[ix] = u + (add ? ppw->pv->y[ix] : 0.);
+  ppw->pv->y[ip] = up + (add ? ppw->pv->y[ip] : 0.);
+  return _SUCCESS_;
+}
+
 /**
  * Adiabatic initial conditions.
  *
@@ -2059,13 +2187,11 @@ int perturbations_adiabatic_ic_smg(
   double x_smg=0.,xp_smg=0.,delta_rho_r=0.;
 
   int qs_array_smg[] = _VALUES_QS_SMG_FLAGS_;
-  int nexpo;
-
-  a_prime_over_a = ppw->pvecback[pba->index_bg_H]*a;
 
   H = ppw->pvecback[pba->index_bg_H];
   Hprime = ppw->pvecback[pba->index_bg_H_prime];
   a = ppw->pvecback[pba->index_bg_a];
+  a_prime_over_a = a*H;
   rho_tot = ppw->pvecback[pba->index_bg_rho_tot_wo_smg];
   p_tot = ppw->pvecback[pba->index_bg_p_tot_wo_smg];
 
@@ -2478,19 +2604,30 @@ int perturbations_adiabatic_ic_smg(
 
     if (ppt->pert_initial_conditions_smg == ext_field_attr) {
 
-      nexpo=2; // h = C tau^2
-
-      amplitude = calc_extfld_ampl_smg(pba, ppw->pvecback, nexpo, ppr->pert_ic_regulator_smg);
-
-      ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*ktau_two*tau*(ppr->curvature_ini);
-      ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
-
+      class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, 2,
+                                            0.5*ktau_two*ppr->curvature_ini, _FALSE_),
+                 ppt->error_message, ppt->error_message);
 
       if(ppt->perturbations_verbose > 5)
         printf("Mode k=%e: Adiabatic mode ext_field_attr IC for smg: ",k);
 
     }
     // End external-field attractor ICs
+
+    /* The gravitating eigenmode and the clock prescriptions specify a
+     * displacement in time. Apply it only to these modes, before the 00
+     * constraint. The external-field solution already gives the field. */
+    if (ppt->use_pert_var_deltaphi_smg &&
+        (ppt->pert_initial_conditions_smg == gravitating_attr ||
+         ppt->pert_initial_conditions_smg == single_clock ||
+         ppt->pert_initial_conditions_smg == kin_only)) {
+      const double phi_p = ppw->pvecback[pba->index_bg_phi_prime_smg];
+      const double phi_pp = ppw->pvecback[pba->index_bg_phi_prime_prime_smg];
+      const int ix = ppw->pv->index_pt_x_smg;
+      const int ip = ppw->pv->index_pt_x_prime_smg;
+      ppw->pv->y[ip] = -phi_pp*ppw->pv->y[ix] - phi_p*ppw->pv->y[ip];
+      ppw->pv->y[ix] *= -phi_p;
+    }
 
     x_smg = ppw->pv->y[ppw->pv->index_pt_x_smg];
     xp_smg = ppw->pv->y[ppw->pv->index_pt_x_prime_smg];
@@ -2534,45 +2671,70 @@ int perturbations_adiabatic_ic_smg(
     rho_plus_p_theta = 4. / 3. * rho_r * ppw->pv->y[ppw->pv->index_pt_theta_g];
     rho_plus_p_theta_r = rho_plus_p_theta;
 
-    /* Eliminate h' with the 00 constraint in the V_x basis. The QS
-     * denominator is cs2num*(k/aH)^2 - mass. Primes denote conformal time. */
-    const double A9 = ppw->pvecback[pba->index_bg_A9_smg];
-    const double A9_p = ppw->pvecback[pba->index_bg_A9_prime_smg];
-    const double A12 = ppw->pvecback[pba->index_bg_A12_smg];
-    const double A16 = ppw->pvecback[pba->index_bg_A16_smg];
-    const double mass = (2.-bra)*A12/2. + 2.*A9*A16;
-    const double mass_p = ((2.-bra)*ppw->pvecback[pba->index_bg_A12_prime_smg] - bra_p*A12)/2.
-                        + 2.*(A9_p*A16 + A9*ppw->pvecback[pba->index_bg_A16_prime_smg]);
+    if (ppt->use_pert_var_deltaphi_smg) {
+      /* Use the evolution solver with the same leading radiation sources.
+       * The field is algebraic in QS and has no slots in the initial y. */
+      double metric[3] = {eta, (2.*k*k*eta + 3.*a*a*delta_rho/M2)/a_prime_over_a, 0.};
+      struct perturbations_workspace initial = {0};
+      initial.pvecback = ppw->pvecback;
+      initial.pvecmetric = metric;
+      initial.index_mt_eta = 0;
+      initial.index_mt_h_prime = 1;
+      initial.index_mt_x_smg = 2;
+      initial.delta_rho = delta_rho;
+      initial.delta_p = delta_p;
+      initial.rho_plus_p_theta = rho_plus_p_theta;
+      class_call(solve_qs_smg(pba, ppt, &initial, k, rho_r,
+                              rho_plus_p_theta + 4.*a_prime_over_a*delta_rho,
+                              &metric[2], &xp_smg),
+                 ppt->error_message, ppt->error_message);
+      x_smg = metric[2];
+      contribfromx = -ppw->pvecback[pba->index_bg_C0_smg]*a_prime_over_a*x_smg
+                     - 0.5*ppw->pvecback[pba->index_bg_braiding_over_phi_smg]*xp_smg;
+      class_test(!isfinite(contribfromx), ppt->error_message,
+                 "Non-finite delta_phi QS initial condition at k=%g, a=%g.", k, a);
+    }
+    else {
+      /* Eliminate h' with the 00 constraint in the V_x basis. The QS
+       * denominator is cs2num*(k/aH)^2 - mass. Primes denote conformal time. */
+      const double A9 = ppw->pvecback[pba->index_bg_A9_smg];
+      const double A9_p = ppw->pvecback[pba->index_bg_A9_prime_smg];
+      const double A12 = ppw->pvecback[pba->index_bg_A12_smg];
+      const double A16 = ppw->pvecback[pba->index_bg_A16_smg];
+      const double mass = (2.-bra)*A12/2. + 2.*A9*A16;
+      const double mass_p = ((2.-bra)*ppw->pvecback[pba->index_bg_A12_prime_smg] - bra_p*A12)/2.
+                          + 2.*(A9_p*A16 + A9*ppw->pvecback[pba->index_bg_A16_prime_smg]);
 
-    x_smg = (4. * cs2num * pow(k, 2) * M2 * eta + 6. * (2.*A9) * delta_rho * pow(a, 2) +
-              ((-2.) + bra) * 9. * bra * delta_p * pow(a, 2)) *
-             1. / 4. * pow(H, -1) * pow(M2, -1) * pow(a, -1) * pow(cs2num * pow(k, 2) + (-1.) * pow(H, 2) * mass * pow(a, 2), -1);
+      x_smg = (4. * cs2num * pow(k, 2) * M2 * eta + 6. * (2.*A9) * delta_rho * pow(a, 2) +
+                ((-2.) + bra) * 9. * bra * delta_p * pow(a, 2)) *
+               1. / 4. * pow(H, -1) * pow(M2, -1) * pow(a, -1) * pow(cs2num * pow(k, 2) + (-1.) * pow(H, 2) * mass * pow(a, 2), -1);
 
-    g1 = cs2num * pow(k / (a * H), 2) - mass;
+      g1 = cs2num * pow(k / (a * H), 2) - mass;
 
-    g2 =  (2. - bra) * (g1 + (3. * bra + kin) * bra * rho_r * pow(H, -2) * pow(M2, -1) -
-          bra * cs2num * pow(k / (a * H), 2) / 2.) / 2. - 3. / 4. * (3. * bra + kin) * (rho_tot + p_tot) *
-          pow(H, -2) * (2.*A9) * pow(M2, -1);
+      g2 =  (2. - bra) * (g1 + (3. * bra + kin) * bra * rho_r * pow(H, -2) * pow(M2, -1) -
+            bra * cs2num * pow(k / (a * H), 2) / 2.) / 2. - 3. / 4. * (3. * bra + kin) * (rho_tot + p_tot) *
+            pow(H, -2) * (2.*A9) * pow(M2, -1);
 
-    g3 = -(2. * (2. - bra) * bra * rho_r - 3. * (rho_tot + p_tot) * (2.*A9)) * (18. - 18. * (rho_tot + p_tot) * pow(H, -2) * pow(M2, -1) - 15. * bra - 2. * kin + 9. * (2. - bra) * (p_tot + p_smg) * pow(H, -2) -
-          2. * bra * pow(k / (a * H), 2)) * pow(H, -2) * pow(M2, -1) + 2. * (2. - bra) * cs2num * (5. - bra - 3. * (rho_tot + p_tot) * pow(M2, -1) * pow(H, -2) + 9. * (p_tot + p_smg) * pow(H, -2)) * pow(k / (a * H), 2) +
-          4. * (2. - bra) * (pow(k / (a * H), 2) * cs2num_p - mass_p) / (a * H);
+      g3 = -(2. * (2. - bra) * bra * rho_r - 3. * (rho_tot + p_tot) * (2.*A9)) * (18. - 18. * (rho_tot + p_tot) * pow(H, -2) * pow(M2, -1) - 15. * bra - 2. * kin + 9. * (2. - bra) * (p_tot + p_smg) * pow(H, -2) -
+            2. * bra * pow(k / (a * H), 2)) * pow(H, -2) * pow(M2, -1) + 2. * (2. - bra) * cs2num * (5. - bra - 3. * (rho_tot + p_tot) * pow(M2, -1) * pow(H, -2) + 9. * (p_tot + p_smg) * pow(H, -2)) * pow(k / (a * H), 2) +
+            4. * (2. - bra) * (pow(k / (a * H), 2) * cs2num_p - mass_p) / (a * H);
 
-    xp_smg = 3. / 2. * (pow(2. - bra, 2) * bra * pow(H, -2) * pow(M2, -1) * delta_rho_r +
-              (3. / 2. * (2. - bra) * cs2num * (p_tot + p_smg) * pow(H, -2) - pow(H, -2) * (2.*A9) * (p_tot + rho_tot) / M2 +
-              (2. - bra) * pow(H, -1) * cs2num_p / a / 3. + (2. - bra) * cs2num / 2. - cs2num * g3 / g1 / 12. +
-              2. / 3. * (2. - bra) * bra * rho_r * pow(H, -2) / M2) * pow(k / (a * H), 2) * eta + (2. - bra) * (cs2num - (2.*A9)) * pow(M2 * a, -1) * pow(H, -3) * rho_plus_p_theta / 2. +
-              3. / 2. * (2. - bra) * ((2. - bra) * (-7. + 2. * run) / 4. * bra + 1. / 8. * bra * g3 / g1 - (2.*A9) -
-              9. / 4. * (2. - bra) * bra * (p_tot + p_smg) * pow(H, -2) - (1. - bra) * pow(a * H, -1) * bra_p) * pow(H, -2) * pow(M2, -1) * delta_p +
-              ((2. - bra) * bra * rho_r * pow(H, -2) * pow(M2, -1) - g3 / g1 * (2.*A9) / 8. - (6. * rho_tot / M2 - (2. - bra - 4. * run + 2. * bra * run) * pow(H, 2)) / 4. * pow(H, -2) * (2.*A9) -
-              3. / 4. * (2. / M2 - 6. + 3. * bra) * pow(H, -2) * (2.*A9) * p_tot + 9. / 4. * (2. - bra) * pow(H, -2) * (2.*A9) * p_smg + (2. - bra) / 2. * pow(H, -1) * (2.*A9_p) * pow(a, -1)) * pow(M2, -1) * pow(H, -2) * delta_rho +
-              pow(2. - bra, 2) * bra * pow(H, -3) * pow(M2 * a, -1) * rho_plus_p_theta_r / 4.) * pow(g2, -1);
+      xp_smg = 3. / 2. * (pow(2. - bra, 2) * bra * pow(H, -2) * pow(M2, -1) * delta_rho_r +
+                (3. / 2. * (2. - bra) * cs2num * (p_tot + p_smg) * pow(H, -2) - pow(H, -2) * (2.*A9) * (p_tot + rho_tot) / M2 +
+                (2. - bra) * pow(H, -1) * cs2num_p / a / 3. + (2. - bra) * cs2num / 2. - cs2num * g3 / g1 / 12. +
+                2. / 3. * (2. - bra) * bra * rho_r * pow(H, -2) / M2) * pow(k / (a * H), 2) * eta + (2. - bra) * (cs2num - (2.*A9)) * pow(M2 * a, -1) * pow(H, -3) * rho_plus_p_theta / 2. +
+                3. / 2. * (2. - bra) * ((2. - bra) * (-7. + 2. * run) / 4. * bra + 1. / 8. * bra * g3 / g1 - (2.*A9) -
+                9. / 4. * (2. - bra) * bra * (p_tot + p_smg) * pow(H, -2) - (1. - bra) * pow(a * H, -1) * bra_p) * pow(H, -2) * pow(M2, -1) * delta_p +
+                ((2. - bra) * bra * rho_r * pow(H, -2) * pow(M2, -1) - g3 / g1 * (2.*A9) / 8. - (6. * rho_tot / M2 - (2. - bra - 4. * run + 2. * bra * run) * pow(H, 2)) / 4. * pow(H, -2) * (2.*A9) -
+                3. / 4. * (2. / M2 - 6. + 3. * bra) * pow(H, -2) * (2.*A9) * p_tot + 9. / 4. * (2. - bra) * pow(H, -2) * (2.*A9) * p_smg + (2. - bra) / 2. * pow(H, -1) * (2.*A9_p) * pow(a, -1)) * pow(M2, -1) * pow(H, -2) * delta_rho +
+                pow(2. - bra, 2) * bra * pow(H, -3) * pow(M2 * a, -1) * rho_plus_p_theta_r / 4.) * pow(g2, -1);
 
-    // Now test to make sure that x_smg_QS contribution to (0i) equation is small compared with that from radiation
-    // If fail -> quit
+      // Now test to make sure that x_smg_QS contribution to (0i) equation is small compared with that from radiation
+      // If fail -> quit
 
-    contribfromx = a * H / 2. * bra * xp_smg + (a * Hprime + pow(a_prime_over_a, 2) / 2. * bra +
-                    3. * a * a / (2. * M2) * 4. / 3. * rho_r) * x_smg;
+      contribfromx = a * H / 2. * bra * xp_smg + (a * Hprime + pow(a_prime_over_a, 2) / 2. * bra +
+                      3. * a * a / (2. * M2) * 4. / 3. * rho_r) * x_smg;
+    }
     contribfromtheta = 3. * a * a * rho_plus_p_theta / (2. * k * k * M2);
     contribratio = fabs(contribfromx / contribfromtheta);
 
@@ -2668,17 +2830,11 @@ int perturbations_isocurvature_cdm_ic_smg(
 
     int nexpo= 1;
 
-    double a = ppw->pvecback[pba->index_bg_a];
-    double amplitude;
-
     coeff_isocurv_smg = ppr->entropy_ini*fraccdm*om;
 
-    amplitude = calc_extfld_ampl_smg(pba, ppw->pvecback, nexpo, ppr->pert_ic_regulator_smg);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _FALSE_),
+               ppt->error_message, ppt->error_message);
 
     if(ppt->perturbations_verbose > 5)
     {
@@ -2724,16 +2880,11 @@ int perturbations_isocurvature_b_ic_smg(
 
     int nexpo= 1;
 
-    double a = ppw->pvecback[pba->index_bg_a];
-    double amplitude;
-
     coeff_isocurv_smg = ppr->entropy_ini*fracb*om;
 
-    amplitude = calc_extfld_ampl_smg(pba, ppw->pvecback, nexpo, ppr->pert_ic_regulator_smg);
-    amplitude *=2;  //calc_extfld_ampl_smg assumes h normalised to 1/2.
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _FALSE_),
+               ppt->error_message, ppt->error_message);
 
 
 
@@ -2784,9 +2935,6 @@ int perturbations_isocurvature_urd_ic_smg(
     /* NOTE: initial conditions are computed for EFT Horndeski. Beyond horndeski and background scalar field oscillations could be added */
     double coeff_isocurv_smg;
 
-    double a = ppw->pvecback[pba->index_bg_a];
-    double amplitude;
-
     // Dominant higher-order correction to BMT99 in the limit fracb*om*tau<<(k*tau)^2:
     // h = -fracnu/(36*(15+4*fracnu)) * (k*tau)^4
 
@@ -2794,22 +2942,18 @@ int perturbations_isocurvature_urd_ic_smg(
 
     coeff_isocurv_smg = ppr->entropy_ini * fracb*fracnu/fracg/10.*k*k * om/4;
 
-    amplitude = calc_extfld_ampl_smg(pba, ppw->pvecback, nexpo, ppr->pert_ic_regulator_smg);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _FALSE_),
+               ppt->error_message, ppt->error_message);
 
     nexpo=4; //next-order term (tau^4) similar in size for h as tau^3 if start late
 
     coeff_isocurv_smg = ppr->entropy_ini * k*k*fracnu/1152.*
                         (-32.*k*k/(15.+4.*fracnu)- 9.*fracb*(fracb+fracg)*om*om/fracg/fracg);
 
-    amplitude = calc_extfld_ampl_smg(pba, ppw->pvecback, nexpo, ppr->pert_ic_regulator_smg);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  += amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] += (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _TRUE_),
+               ppt->error_message, ppt->error_message);
 
 
     if(ppt->perturbations_verbose > 5)
@@ -2859,29 +3003,22 @@ int perturbations_isocurvature_urv_ic_smg(
 
     double coeff_isocurv_smg;
 
-    double a = ppw->pvecback[pba->index_bg_a];
-    double amplitude;
-
     int nexpo=2;
 
     coeff_isocurv_smg = ppr->entropy_ini * 9./32. *k*om*fracnu*fracb/fracg;
 
-    amplitude = calc_extfld_ampl_smg(pba, ppw->pvecback, nexpo, ppr->pert_ic_regulator_smg);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _FALSE_),
+               ppt->error_message, ppt->error_message);
 
     nexpo=3; //next-order term (tau^3) similar in size for h as tau^2 if start late
 
     coeff_isocurv_smg = ppr->entropy_ini * fracnu *
                         ( -3.*om*om*k/160.*fracb*(3*fracb+5*fracg)/fracg/fracg -4*k*k*k/15./(5.+4.*fracnu) );
 
-    amplitude = calc_extfld_ampl_smg(pba, ppw->pvecback, nexpo, ppr->pert_ic_regulator_smg);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  += amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] += (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _TRUE_),
+               ppt->error_message, ppt->error_message);
 
     if(ppt->perturbations_verbose > 5)
     {
@@ -3138,7 +3275,19 @@ int test_ini_extfld_ic_smg(
              pba->error_message,
              ppt->error_message);
 
-  external_field_coefficients_smg(pba, pvecback, 0., &B1_smg, &B2_smg, &A1);
+  double forced_exponent = 3.;
+  if (ppt->use_pert_var_deltaphi_smg) {
+    struct field_ic_smg ic;
+    double slope, deriv;
+    class_call_except(field_ic_source_smg(pba, pvecback, 2, &ic, &slope, &deriv, ppt->error_message),
+                      ppt->error_message, ppt->error_message, free(pvecback));
+    B1_smg = ic.friction;
+    B2_smg = ic.mass;
+    forced_exponent = 2. + (isfinite(slope) ? slope : 0.);
+  }
+  else {
+    external_field_coefficients_smg(pba, pvecback, 0., &B1_smg, &B2_smg, &A1);
+  }
 
   x_growth_smg = 0.5*(1.-B1_smg);
 
@@ -3148,8 +3297,8 @@ int test_ini_extfld_ic_smg(
 
   if (ppt->perturbations_verbose > 1) {
     printf("\nExternal field attractor ICs at z=%e. Standard solution for grav. field, h = (k tau)^2.\n",z_ref);
-    if(x_growth_smg<=3) {
-      printf("  smg evolves on standard attractor in external field with x_smg = k^2 tau^3;\n\n");
+    if(x_growth_smg<=forced_exponent) {
+      printf("  smg evolves on standard attractor in external field with x_smg proportional to tau^%g.\n\n",forced_exponent);
     }
     else{
       printf("  tachyonic instability in smg dominates, x_smg = k^2 tau^n with n=%f.\n",x_growth_smg);
@@ -3157,7 +3306,7 @@ int test_ini_extfld_ic_smg(
     }
   }
 
-  class_test_except(ppr->pert_ic_tolerance_smg>0 && (x_growth_smg > 3.+ppr->pert_ic_tolerance_smg),
+  class_test_except(ppr->pert_ic_tolerance_smg>0 && (x_growth_smg > forced_exponent+ppr->pert_ic_tolerance_smg),
                     ppt->error_message,
                     free(pvecback),
                     "\n   Cannot set initial conditions for smg: tachyonic instability dominates superhorizon attractor.\n");

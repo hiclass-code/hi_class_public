@@ -30,9 +30,9 @@ int gravity_functions_building_blocks_from_Gs_smg(struct background *pba,
                                                   double * pvecback,
                                                   struct G_functions_and_derivs *pgf);
 
-int gravity_functions_As_from_alphas_smg(struct background *pba,
-                                         double * pvecback,
-                                         double * pvecback_derivs);
+int gravity_functions_As_smg(struct background *pba,
+                             double *pvecback,
+                             double *pvecback_derivs);
 
 int gravity_functions_Bs_from_Gs_smg(struct background *pba,
                                      double a,

@@ -58,6 +58,7 @@ int perturbations_print_variables_smg(struct precision * ppr,
                                       int * ptr_storeidx);
 
 int perturbations_get_h_prime_ic_from_00_smg(struct background * pba,
+                                             struct perturbations * ppt,
                                              struct perturbations_workspace * ppw,
                                              double k,
                                              double eta,

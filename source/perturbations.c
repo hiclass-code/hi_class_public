@@ -6674,25 +6674,11 @@ int perturbations_initial_conditions(struct precision * ppr,
           + ppw->pvecback[pba->index_bg_rho_b]*ppw->pv->y[ppw->pv->index_pt_delta_b]
           + ppw->pvecback[pba->index_bg_rho_cdm]*ppw->pv->y[ppw->pv->index_pt_delta_cdm];
         if(pba->has_smg == _TRUE_) {
-          class_call(perturbations_get_h_prime_ic_from_00_smg(pba, ppw, k, eta, delta_rho_tot),
+          class_call(perturbations_get_h_prime_ic_from_00_smg(pba, ppt, ppw, k, eta, delta_rho_tot),
                      pba->error_message, ppt->error_message);
         }
         else {
           ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] = (2.*pow(k, 2)*eta + 3.*a*a*delta_rho_tot)/a/ppw->pvecback[pba->index_bg_H];
-        }
-      }
-
-      /* The initial conditions and the 00 constraint above use V_x.
-         Convert once, after all adiabatic or isocurvature terms are set. */
-      if (pba->has_smg && ppt->use_pert_var_deltaphi_smg) {
-        const int qs_flags[] = _VALUES_QS_SMG_FLAGS_;
-        if (!qs_flags[ppw->approx[ppw->index_ap_qs_smg]]) {
-          const double phi_p = ppw->pvecback[pba->index_bg_phi_prime_smg];
-          const double phi_pp = ppw->pvecback[pba->index_bg_phi_prime_prime_smg];
-          const double vx = ppw->pv->y[ppw->pv->index_pt_x_smg];
-          const double vx_p = ppw->pv->y[ppw->pv->index_pt_x_prime_smg];
-          ppw->pv->y[ppw->pv->index_pt_x_smg] = -phi_p*vx;
-          ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = -phi_pp*vx - phi_p*vx_p;
         }
       }
     }

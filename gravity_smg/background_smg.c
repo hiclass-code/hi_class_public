@@ -614,7 +614,14 @@ int background_solve_smg(
  	  );
 
 
-		class_call(gravity_functions_As_from_alphas_smg(pba, pvecback, pvecback_derivs),
+		if (pba->field_evolution_smg == _TRUE_) {
+
+			class_call(gravity_functions_Cs_from_Bs_smg(pba, pvecback, pvecback_derivs),
+								 pba->error_message,
+								 pba->error_message);
+		}
+
+		class_call(gravity_functions_As_smg(pba, pvecback, pvecback_derivs),
 							 pba->error_message,
 							 pba->error_message);
 
@@ -638,11 +645,6 @@ int background_solve_smg(
 		copy_to_background_table_smg(pba, i, pba->index_bg_A16_smg, pvecback[pba->index_bg_A16_smg]);
 
 		if (pba->field_evolution_smg == _TRUE_) {
-
-			class_call(gravity_functions_Cs_from_Bs_smg(pba, pvecback, pvecback_derivs),
-								 pba->error_message,
-								 pba->error_message);
-
 			copy_to_background_table_smg(pba, i, pba->index_bg_kinetic_D_over_phiphi_smg, pvecback[pba->index_bg_kinetic_D_over_phiphi_smg]);
 			copy_to_background_table_smg(pba, i, pba->index_bg_C0_smg, pvecback[pba->index_bg_C0_smg]);
 			copy_to_background_table_smg(pba, i, pba->index_bg_C1_smg, pvecback[pba->index_bg_C1_smg]);
