@@ -1252,6 +1252,9 @@ cdef class Ba:
     def index_bg_A13_prime_smg(self):
         return self._internal_struct.index_bg_A13_prime_smg
     @property
+    def index_bg_A16_prime_smg(self):
+        return self._internal_struct.index_bg_A16_prime_smg
+    @property
     def index_bg_B0_smg(self):
         return self._internal_struct.index_bg_B0_smg
     @property

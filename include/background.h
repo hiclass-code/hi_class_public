@@ -338,6 +338,7 @@ struct background
   int index_bg_A10_prime_smg;
   int index_bg_A12_prime_smg;
   int index_bg_A13_prime_smg;
+  int index_bg_A16_prime_smg;
 
   int index_bg_B0_smg;
   int index_bg_B1_smg;

@@ -296,6 +296,7 @@ int background_gravity_functions_smg(
   pvecback[pba->index_bg_A10_prime_smg] = 0.;
   pvecback[pba->index_bg_A12_prime_smg] = 0.;
   pvecback[pba->index_bg_A13_prime_smg] = 0.;
+  pvecback[pba->index_bg_A16_prime_smg] = 0.;
 	if (pba->field_evolution_smg == _TRUE_) {
 		pvecback[pba->index_bg_C0_smg] = 0.;
 	  pvecback[pba->index_bg_C1_smg] = 0.;
@@ -467,6 +468,7 @@ int background_define_indices_bg_smg(
 	class_define_index(pba->index_bg_A10_prime_smg,_TRUE_,*index_bg,1);
 	class_define_index(pba->index_bg_A12_prime_smg,_TRUE_,*index_bg,1);
 	class_define_index(pba->index_bg_A13_prime_smg,_TRUE_,*index_bg,1);
+	class_define_index(pba->index_bg_A16_prime_smg,_TRUE_,*index_bg,1);
 
 	if (pba->field_evolution_smg == _TRUE_) {
 		class_define_index(pba->index_bg_B0_smg,_TRUE_,*index_bg,1);
@@ -824,6 +826,10 @@ int background_solve_smg(
     //A13'
 		d_over_dtau = factor*pvecback_derivs[pba->index_bg_A13_smg];
 		copy_to_background_table_smg(pba, i, pba->index_bg_A13_prime_smg, d_over_dtau);
+
+    //A16'
+		d_over_dtau = factor*pvecback_derivs[pba->index_bg_A16_smg];
+		copy_to_background_table_smg(pba, i, pba->index_bg_A16_prime_smg, d_over_dtau);
 
 		if (pba->field_evolution_smg == _TRUE_) {
 	    //C0'
