@@ -232,26 +232,28 @@ int input_read_parameters_smg(
 	         errmsg,
 	         errmsg);
 
-  if (strcmp(string1,"single_clock") == 0) {
-    ppt->pert_initial_conditions_smg = single_clock;
+  if (flag1 == _TRUE_) {
+    if (strcmp(string1,"single_clock") == 0) {
+      ppt->pert_initial_conditions_smg = single_clock;
+    }
+    else if (strcmp(string1,"gravitating_attr") == 0) {
+      ppt->pert_initial_conditions_smg = gravitating_attr;
+    }
+    else if (strcmp(string1,"zero") == 0) {
+      ppt->pert_initial_conditions_smg = zero;
+    }
+    else if (strcmp(string1,"kin_only") == 0) {
+      ppt->pert_initial_conditions_smg = kin_only;
+    }
+    else if (strcmp(string1,"ext_field_attr") == 0) {
+      ppt->pert_initial_conditions_smg = ext_field_attr;
+    }
+    else {
+      class_stop(errmsg,
+                 "Unknown value '%s' for pert_initial_conditions_smg. Expected single_clock, gravitating_attr, zero, kin_only or ext_field_attr.",
+                 string1);
+    }
   }
-  else if (strcmp(string1,"gravitating_attr") == 0) {
-    ppt->pert_initial_conditions_smg = gravitating_attr;
-  }
-  else if (strcmp(string1,"zero") == 0) {
-    ppt->pert_initial_conditions_smg = zero;
-  }
-  else if (strcmp(string1,"kin_only") == 0) {
-    ppt->pert_initial_conditions_smg = kin_only;
-  }
-  else if (strcmp(string1,"ext_field_attr") == 0 ){//this is the default
-    ppt->pert_initial_conditions_smg = ext_field_attr;
-  }
-
-  // else {
-  //   if (ppt->perturbations_verbose > 1)
-  //     printf(" Initial conditions for Modified gravity perturbations not specified, using default \n");
-  // }
 
   /** re-assign shooting parameter (for no-tuning debug mode) */
   if (pba->Omega_smg_debug == 0)
