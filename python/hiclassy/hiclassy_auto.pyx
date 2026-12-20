@@ -1372,51 +1372,6 @@ cdef class Ba:
     def index_bg_kinetic_D_over_phiphi_prime_smg(self):
         return self._internal_struct.index_bg_kinetic_D_over_phiphi_prime_smg
     @property
-    def index_bg_lambda_1_smg(self):
-        return self._internal_struct.index_bg_lambda_1_smg
-    @property
-    def index_bg_lambda_2_smg(self):
-        return self._internal_struct.index_bg_lambda_2_smg
-    @property
-    def index_bg_lambda_3_smg(self):
-        return self._internal_struct.index_bg_lambda_3_smg
-    @property
-    def index_bg_lambda_4_smg(self):
-        return self._internal_struct.index_bg_lambda_4_smg
-    @property
-    def index_bg_lambda_5_smg(self):
-        return self._internal_struct.index_bg_lambda_5_smg
-    @property
-    def index_bg_lambda_6_smg(self):
-        return self._internal_struct.index_bg_lambda_6_smg
-    @property
-    def index_bg_lambda_7_smg(self):
-        return self._internal_struct.index_bg_lambda_7_smg
-    @property
-    def index_bg_lambda_8_smg(self):
-        return self._internal_struct.index_bg_lambda_8_smg
-    @property
-    def index_bg_lambda_9_smg(self):
-        return self._internal_struct.index_bg_lambda_9_smg
-    @property
-    def index_bg_lambda_10_smg(self):
-        return self._internal_struct.index_bg_lambda_10_smg
-    @property
-    def index_bg_lambda_11_smg(self):
-        return self._internal_struct.index_bg_lambda_11_smg
-    @property
-    def index_bg_lambda_2_prime_smg(self):
-        return self._internal_struct.index_bg_lambda_2_prime_smg
-    @property
-    def index_bg_lambda_8_prime_smg(self):
-        return self._internal_struct.index_bg_lambda_8_prime_smg
-    @property
-    def index_bg_lambda_9_prime_smg(self):
-        return self._internal_struct.index_bg_lambda_9_prime_smg
-    @property
-    def index_bg_lambda_11_prime_smg(self):
-        return self._internal_struct.index_bg_lambda_11_prime_smg
-    @property
     def index_bg_cs2num_smg(self):
         return self._internal_struct.index_bg_cs2num_smg
     @property

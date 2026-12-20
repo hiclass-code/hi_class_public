@@ -321,21 +321,6 @@ int background_gravity_functions_smg(
 	  pvecback[pba->index_bg_C12_prime_smg] = 0.;
 	  pvecback[pba->index_bg_C13_prime_smg] = 0.;
 	}
-  pvecback[pba->index_bg_lambda_1_smg] = 0.;
-  pvecback[pba->index_bg_lambda_2_smg] = 0.;
-  pvecback[pba->index_bg_lambda_3_smg] = 0.;
-  pvecback[pba->index_bg_lambda_4_smg] = 0.;
-  pvecback[pba->index_bg_lambda_5_smg] = 0.;
-  pvecback[pba->index_bg_lambda_6_smg] = 0.;
-  pvecback[pba->index_bg_lambda_7_smg] = 0.;
-  pvecback[pba->index_bg_lambda_8_smg] = 0.;
-  pvecback[pba->index_bg_lambda_9_smg] = 0.;
-  pvecback[pba->index_bg_lambda_10_smg] = 0.;
-  pvecback[pba->index_bg_lambda_11_smg] = 0.;
-  pvecback[pba->index_bg_lambda_2_prime_smg] = 0.;
-  pvecback[pba->index_bg_lambda_8_prime_smg] = 0.;
-  pvecback[pba->index_bg_lambda_9_prime_smg] = 0.;
-  pvecback[pba->index_bg_lambda_11_prime_smg] = 0.;
   pvecback[pba->index_bg_G_eff_smg] = 0.;
   pvecback[pba->index_bg_slip_eff_smg] = 0.;
   if (pba->field_evolution_smg == _FALSE_ && pba->M2_evolution_smg == _FALSE_){
@@ -508,22 +493,6 @@ int background_define_indices_bg_smg(
 		class_define_index(pba->index_bg_C13_prime_smg,_TRUE_,*index_bg,1);
 	}
 
-	class_define_index(pba->index_bg_lambda_1_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_2_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_3_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_4_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_5_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_6_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_7_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_8_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_9_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_10_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_11_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_2_prime_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_8_prime_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_9_prime_smg,_TRUE_,*index_bg,1);
-	class_define_index(pba->index_bg_lambda_11_prime_smg,_TRUE_,*index_bg,1);
-
 	class_define_index(pba->index_bg_E0_smg,pba->field_evolution_smg == _TRUE_,*index_bg,1);
 	class_define_index(pba->index_bg_E1_smg,pba->field_evolution_smg == _TRUE_,*index_bg,1);
 	class_define_index(pba->index_bg_E2_smg,pba->field_evolution_smg == _TRUE_,*index_bg,1);
@@ -694,17 +663,6 @@ int background_solve_smg(
 			copy_to_background_table_smg(pba, i, pba->index_bg_C16_smg, pvecback[pba->index_bg_C16_smg]);
 		}
 
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_1_smg, pvecback[pba->index_bg_lambda_1_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_2_smg, pvecback[pba->index_bg_lambda_2_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_3_smg, pvecback[pba->index_bg_lambda_3_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_4_smg, pvecback[pba->index_bg_lambda_4_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_5_smg, pvecback[pba->index_bg_lambda_5_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_6_smg, pvecback[pba->index_bg_lambda_6_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_7_smg, pvecback[pba->index_bg_lambda_7_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_8_smg, pvecback[pba->index_bg_lambda_8_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_9_smg, pvecback[pba->index_bg_lambda_9_smg]);
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_10_smg, pvecback[pba->index_bg_lambda_10_smg]);
-	  copy_to_background_table_smg(pba, i, pba->index_bg_lambda_11_smg, pvecback[pba->index_bg_lambda_11_smg]);
 		copy_to_background_table_smg(pba, i, pba->index_bg_cs2num_smg, pvecback[pba->index_bg_cs2num_smg]);
 		copy_to_background_table_smg(pba, i, pba->index_bg_cs2_smg, pvecback[pba->index_bg_cs2_smg]);
 		copy_to_background_table_smg(pba, i, pba->index_bg_G_eff_smg, pvecback[pba->index_bg_G_eff_smg]);
@@ -852,23 +810,6 @@ int background_solve_smg(
 			d_over_dtau = factor*pvecback_derivs[pba->index_bg_C13_smg];
 			copy_to_background_table_smg(pba, i, pba->index_bg_C13_prime_smg, d_over_dtau);
 		}
-
-    //lambda_2'
-		d_over_dtau = factor*pvecback_derivs[pba->index_bg_lambda_2_smg];
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_2_prime_smg, d_over_dtau);
-
-    //lambda_8'
-		d_over_dtau = factor*pvecback_derivs[pba->index_bg_lambda_8_smg];
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_8_prime_smg, d_over_dtau);
-
-		//lambda_9'
-		d_over_dtau = factor*pvecback_derivs[pba->index_bg_lambda_9_smg];
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_9_prime_smg, d_over_dtau);
-
-		//lambda_11'
-		d_over_dtau = factor*pvecback_derivs[pba->index_bg_lambda_11_smg];
-		copy_to_background_table_smg(pba, i, pba->index_bg_lambda_11_prime_smg, d_over_dtau);
-
 
 	  // check if any of the values becomes nan
 	  int j = 0;
@@ -1093,21 +1034,6 @@ int background_store_columntitles_smg(
     class_store_columntitle(titles,"C14",pba->field_evolution_smg);
     class_store_columntitle(titles,"C15",pba->field_evolution_smg);
     class_store_columntitle(titles,"C16",pba->field_evolution_smg);
-    class_store_columntitle(titles,"lambda_1",_TRUE_);
-    class_store_columntitle(titles,"lambda_2",_TRUE_);
-    class_store_columntitle(titles,"lambda_3",_TRUE_);
-    class_store_columntitle(titles,"lambda_4",_TRUE_);
-    class_store_columntitle(titles,"lambda_5",_TRUE_);
-    class_store_columntitle(titles,"lambda_6",_TRUE_);
-    class_store_columntitle(titles,"lambda_7",_TRUE_);
-    class_store_columntitle(titles,"lambda_8",_TRUE_);
-    class_store_columntitle(titles,"lambda_9",_TRUE_);
-    class_store_columntitle(titles,"lambda_10",_TRUE_);
-    class_store_columntitle(titles,"lambda_11",_TRUE_);
-    class_store_columntitle(titles,"lambda_2_p",_TRUE_);
-    class_store_columntitle(titles,"lambda_8_p",_TRUE_);
-    class_store_columntitle(titles,"lambda_9_p",_TRUE_);
-    class_store_columntitle(titles,"lambda_11_p",_TRUE_);
     class_store_columntitle(titles,"cs2num",_TRUE_);
     class_store_columntitle(titles,"cs2num_p",_TRUE_);
   }
@@ -1227,21 +1153,6 @@ int background_output_data_smg(
 			class_store_double(dataptr,pvecback[pba->index_bg_C16_smg],_TRUE_,storeidx);
 		}
 
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_1_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_2_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_3_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_4_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_5_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_6_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_7_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_8_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_9_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_10_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_11_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_2_prime_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_8_prime_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_9_prime_smg],_TRUE_,storeidx);
-		class_store_double(dataptr,pvecback[pba->index_bg_lambda_11_prime_smg],_TRUE_,storeidx);
 		class_store_double(dataptr,pvecback[pba->index_bg_cs2num_smg],_TRUE_,storeidx);
 		class_store_double(dataptr,pvecback[pba->index_bg_cs2num_prime_smg],_TRUE_,storeidx);
 	}
