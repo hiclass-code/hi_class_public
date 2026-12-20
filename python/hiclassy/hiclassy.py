@@ -451,11 +451,9 @@ class HiClass(HiClass_auto):
         Return a dictionary of the spectra C_l of large scale
         structure observables, that is, density (e.g. from galaxy number count)
         and lensing potential (related to cosmic shear), for all the
-        reshift bins defined by the user in input. If CMB temperature
-        was also requested, this function also returns the
-        density-temperature and lensing-temperature cross-correlation
-        spectra.
-        This function requires that the 'ouput' field contains at least one of 'dCl', 'sCl'.
+        redshift bins defined by the user. Request dCl or sCl in output.
+        Temperature cross-spectra are returned only if the harmonic
+        module computes them (disabled by default).
         The returned spectra are all dimensionless.
 
         If lmax is not passed (default), the spectra are returned up to the maximum multipole that was set through input parameters.
@@ -475,9 +473,9 @@ class HiClass(HiClass_auto):
         Returns
         -------
         cl : dict
-            Dictionary that contains the power spectrum for each auto-correlation and cross-correlation spectrum,
-            as well the corresponding mutipoles l. The keys of the dictionary are: 'ell' for the multipoles,
-            and 'dens', 'td', 'll', 'dl', 'tl', where 'd' means density, 'l' means lensing, and 't' means temperature.
+            Multipoles ('ell') and dictionaries of spectra by bin ('dd',
+            'll', 'dl', 'td', 'tl') when available. Temperature cross-spectra
+            use one-based keys such as cl['td']['T-dens[1]'] and cl['tl']['T-lens[1]'].
         """
         self.compute(["harmonic"])
 
@@ -518,8 +516,10 @@ class HiClass(HiClass_auto):
         cl = {}
 
         # For density Cls, we compute the names for each combination, which will also correspond to the size
-        names = {'dd':[],'ll':[],'dl':[]}
+        names = {'dd':[], 'll':[], 'dl':[], 'td':[], 'tl':[]}
         for index_d1 in range(self.hr.d_size):
+            names['td'].append("T-dens[%d]" % (index_d1+1))
+            names['tl'].append("T-lens[%d]" % (index_d1+1))
             for index_d2 in range(index_d1, min(index_d1+self.hr.non_diag+1, self.hr.d_size)):
                 names['dd'].append("dens[%d]-dens[%d]"%(index_d1+1, index_d2+1))
                 names['ll'].append("lens[%d]-lens[%d]"%(index_d1+1, index_d2+1))
@@ -532,10 +532,6 @@ class HiClass(HiClass_auto):
                 for name in names[elem]:
                     cl[elem][name] = np.zeros(lmax+1, dtype=np.double)
 
-        for elem in ['td', 'tl']:
-            if elem in spectra:
-                cl[elem] = np.zeros(lmax+1, dtype=np.double)
-
         table = self.hr.harmonic_cl_table(lmax).reshape(lmax + 1, self.hr.ct_size)
         if 'dd' in spectra:
             for index, name in enumerate(names['dd']):
@@ -547,9 +543,11 @@ class HiClass(HiClass_auto):
             for index, name in enumerate(names['dl']):
                 cl['dl'][name][2:] = table[2:, self.hr.index_ct_dl+index]
         if 'td' in spectra:
-            cl['td'][2:] = table[2:, self.hr.index_ct_td]
+            for index, name in enumerate(names['td']):
+                cl['td'][name][2:] = table[2:, self.hr.index_ct_td+index]
         if 'tl' in spectra:
-            cl['tl'][2:] = table[2:, self.hr.index_ct_tl]
+            for index, name in enumerate(names['tl']):
+                cl['tl'][name][2:] = table[2:, self.hr.index_ct_tl+index]
         cl['ell'] = np.arange(lmax+1)
 
         return cl
