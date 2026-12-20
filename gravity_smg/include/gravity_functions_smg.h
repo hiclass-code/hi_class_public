@@ -40,9 +40,7 @@ int gravity_functions_Bs_from_Gs_smg(struct background *pba,
                                      double * pvecback,
                                      struct G_functions_and_derivs *pgf);
 
-int gravity_functions_Cs_from_Bs_smg(struct background *pba,
-                                     double * pvecback,
-                                     double * pvecback_derivs);
+int gravity_functions_Cs_from_Bs_smg(struct background *pba, double *pvecback);
 
 
 #ifdef __cplusplus

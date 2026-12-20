@@ -68,12 +68,9 @@ int input_read_parameters_smg(
                               ) {
 
   int flag1, flag2, flag3;
-  double param1, param2;
+  double param2;
   int param3;
-  int entries_read;
-  int int1, n;
   char string1[_ARGUMENT_LENGTH_MAX_];
-  char string2[_ARGUMENT_LENGTH_MAX_];
 
   pba->has_smg = _TRUE_;  //default is _FALSE_
 

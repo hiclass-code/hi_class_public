@@ -122,7 +122,7 @@ int background_gravity_functions_smg(
       x = sqrt(E0);
       f = E3*x*x*x -E2*x*x + E1*x + E0;
       n = 0;
-      while (fabs(f/E0)> 1e-8 && n < 100){
+      while (fabs(f/E0)> 1e-8 && n < n_max){
 				f = E3*x*x*x - E2*x*x + E1*x + E0;
 				df = 3.*E3*x*x - 2.*E2*x + E1;
 				x -= f/df;
@@ -616,7 +616,7 @@ int background_solve_smg(
 
 		if (pba->field_evolution_smg == _TRUE_) {
 
-			class_call(gravity_functions_Cs_from_Bs_smg(pba, pvecback, pvecback_derivs),
+			class_call(gravity_functions_Cs_from_Bs_smg(pba, pvecback),
 								 pba->error_message,
 								 pba->error_message);
 		}
@@ -898,8 +898,6 @@ int background_initial_conditions_smg(
 														  			  ) {
 
 	double rho_rad = *ptr_rho_rad;
-	double phi_scale, V_scale,p1,p2,p3; //smg related variables
-	int i = 0;
 
 	/** - fix initial value of modified gravity
 	* run over all possible model cases
@@ -1263,24 +1261,10 @@ int derivatives_alphas_smg(
 													 int i
 													 ) {
 
-	/* -> write in the table (overwrite the alpha time derivatives, which were set to nan in background_functions)
-	 * direction of copy: add the corresponding indices to the coordinates
-	 * thing to be copied: the address (&) to the element of pvecback corresponding to the index we want
-	 * size: just a single double number
-	 * -> repeat for all necessary quantities
-	 */
-
-	/* necessary for calling array_interpolate(), but never used */
-	int last_index;
-
-	// NOTE: note that the derivative is now calculated w.r.t. log(a), while our _prime are w.r.t. tau
+	/* Convert derivatives from ln(a) to conformal time. The later
+	 * coefficient pass uses these derivatives to build the A equations. */
 	double factor = pvecback[pba->index_bg_a]*pvecback[pba->index_bg_H];
 	double d_over_dtau;
-
-	/*NOTE: here we compute the derivatives of quantities coputed in background_gravity_functions_smg during the integration.
-	 * for quantities that depend on these derivatives (e.g. the gamma_i functions determining the effective mass)
-	 * there is an additional loop at the end of background_solve
-	 */
 
 	// Kineticity'
 	d_over_dtau = factor*pvecback_derivs[pba->index_bg_kineticity_smg];

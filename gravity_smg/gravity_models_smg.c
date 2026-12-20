@@ -143,14 +143,9 @@ int gravity_models_gravity_properties_smg(
 
      double N = pba->parameters_smg[0];
      double V0 = pba->parameters_smg[1];
-     double phi_prime_ini_smg = pba->parameters_smg[2];
      double phi_ini_smg =  pba->parameters_smg[3];
 
-     double P_ini = pow(phi_ini_smg, N);  // V=cte*P(phi)
-
      double phi_end_guess = fmax(phi_ini_smg,2); //guess the final value of the field
-
-     // class_test( ((abs(N)<1) || (abs(N)>7)), errmsg, "Exponent out of range. N must be a interger in (1,7)-range" );
 
      if (has_tuning_index_smg == _FALSE_)
        pba->tuning_index_smg = 1; //use V0 for default tuning
@@ -190,8 +185,6 @@ int gravity_models_gravity_properties_smg(
      pba->parameters_size_smg = 6;
      class_read_list_of_doubles("parameters_smg",pba->parameters_smg,pba->parameters_size_smg);
 
-     double K_ini = pba->parameters_smg[0];
-     double P_ini =  pba->parameters_smg[1];
      double V0 = pba->parameters_smg[2];
      double n = pba->parameters_smg[3];
      double m = pba->parameters_smg[4];
@@ -272,7 +265,6 @@ int gravity_models_gravity_properties_smg(
      //Note: f = phi/sqrt(alpha)
 
      if (pba->Omega_smg_debug == 0.) {
-       double phi_prime_ini = pba->parameters_smg[0];
        double f_ini = pba->parameters_smg[1];
        double alpha = pba->parameters_smg[2];
        double c = pba->parameters_smg[3];
@@ -798,7 +790,6 @@ int gravity_models_expansion_properties_smg(
 
   /* Define local variables */
   int flag2 = _FALSE_;
-  int n;
 
   //possible expansion histories. Can make tests, etc...
   if (strcmp(string1,"lcdm") == 0) {
@@ -1675,7 +1666,6 @@ int gravity_models_initial_conditions_smg(
 	    double w0 = pba->parameters_smg[1];
 	    double wa = pba->parameters_smg[2];
 
-	    double w_smg = w0+(1.-a)*wa;
 	    double wi = w0+wa;
 	    double wf = w0;
 	    double rho_smg_today = Omega_const_smg * pow(pba->H0,2);

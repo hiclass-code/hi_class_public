@@ -51,8 +51,6 @@ int get_gravity_coefficients_smg(
   double a = pvecback[pba->index_bg_a];
   double H = pvecback[pba->index_bg_H];
   double Hp = pvecback[pba->index_bg_H_prime];
-  double rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
-  double rho_smg = pvecback[pba->index_bg_rho_smg];
 
   *delM2 = pvecback[pba->index_bg_delta_M2_smg];
   *M2 = pvecback[pba->index_bg_M2_smg];
@@ -156,7 +154,6 @@ int perturbations_tests_smg(
   double k_min = ppt->k[ppt->index_md_scalars][0];
   double k_max = ppt->k[ppt->index_md_scalars][ppt->k_size[ppt->index_md_scalars]-1];
   double a_ini = ppr->a_ini_test_qs_smg;
-  int first_index_back;
   double tau;
   short approx_k_min, approx_k_max;
   double mass2_qs, mass2_qs_p, rad2_qs, friction_qs, slope_qs;
@@ -2204,12 +2201,12 @@ int perturbations_adiabatic_ic_smg(
 
   double a,a_prime_over_a;
 
-  double dt=0., Omx=0., wx=0., kin=0., bra=0., bra_p=0., ten=0., run=0., M2=0.,DelM2=0.;
+  double dt=0., Omx=0., kin=0., bra=0., bra_p=0., ten=0., run=0., M2=0.,DelM2=0.;
   double cs2num=0., cs2num_p=0.;
   double amplitude;
   double rho_smg=0., rho_tot=0., p_tot=0., p_smg=0., H=0.,Hprime=0;
   double g1=0., g2=0., g3=0.;
-  double x_smg=0.,xp_smg=0.,delta_rho_r=0.;
+  double x_smg=0.,xp_smg=0.;
 
   int qs_array_smg[] = _VALUES_QS_SMG_FLAGS_;
 
@@ -2230,7 +2227,6 @@ int perturbations_adiabatic_ic_smg(
   rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
   p_smg = ppw->pvecback[pba->index_bg_p_smg];
 
-  wx = p_smg/rho_smg;
   Omx = rho_smg/pow(H,2);
   kin = ppw->pvecback[pba->index_bg_kineticity_smg];
   bra = ppw->pvecback[pba->index_bg_braiding_smg];
@@ -2307,9 +2303,9 @@ int perturbations_adiabatic_ic_smg(
         // We assume that M*^2>0 and D>0 which are tested for in the background routine.
         // Doing this gives wrong ICs, but it's better than segmentation faults.
 
-        // declare additional vars for grac attr initial conditions
-        double A_x_smg, A_v_nu_smg, A_sigma_nu_smg, A1_eta_smg, A2_eta_smg;
-        double n_nosource_smg, n_fastest_smg, dnv, dnh, dn, eps_smg;
+        /* Gravitating-attractor initial conditions. */
+        double A_v_nu_smg, A_sigma_nu_smg, A1_eta_smg, A2_eta_smg;
+        double dnv, dnh, dn;
         double c0, c1, c2, c3, c0hp, c1hp, c2hp, c0vp, c1vp, c2vp;
         double sols[3];
         double den1,den2, ic_regulator_smg;
@@ -3072,7 +3068,7 @@ int test_ini_grav_ic_smg(
                          ) {
   // test stability of gravitating_attr ICs
 
-  double kin, bra, run, ten, DelM2, Omx, wx;
+  double kin, bra, run, ten, DelM2, Omx;
   double c3, c2, c1,c0, den1, den2, ic_regulator_smg;
   double tau_ini, z_ref;
   int i;
@@ -3100,7 +3096,6 @@ int test_ini_grav_ic_smg(
              ppt->error_message);
 
   // define alphas
-  wx = pvecback[pba->index_bg_p_smg]/pvecback[pba->index_bg_rho_smg];
   Omx = pvecback[pba->index_bg_rho_smg]/pow(pvecback[pba->index_bg_H],2);
   kin = pvecback[pba->index_bg_kineticity_smg];
   bra = pvecback[pba->index_bg_braiding_smg];
