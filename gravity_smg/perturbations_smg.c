@@ -624,32 +624,8 @@ int perturbations_einstein_scalar_smg(
     )/(2. - bra);
   }
 
-    /* eventually, infer radiation streaming approximation for
-       gamma and ur (this is exactly the right place to do it
-       because the result depends on h_prime) */
-
-  if (ppw->approx[ppw->index_ap_rsa] == (int)rsa_on) {
-
-    /* correction to the evolution of ur and g species in radiation streaming approximation due to non-negligible pressure at late-times */
-    ppw->pvecmetric[ppw->index_mt_rsa_p_smg] =
-    (
-      + (cK/M2 - cD)*ppw->delta_p
-      + 1./9.*(
-        - H*(c3*k2*pow(a*H,-2) + c2 + 2.*cD)*ppw->pvecmetric[ppw->index_mt_h_prime]/a
-        + res*pow(H,2)*(c7*k2*pow(a*H,-2) + c6)*ppw->pvecmetric[ppw->index_mt_x_smg]
-        + res*H*(2.*c5*k2*pow(a*H,-2) + c4)*ppw->pvecmetric[ppw->index_mt_x_prime_smg]/a
-      )
-      + 2./9.*(
-        + c3*pow(k2,2)*ppw->pvecmetric[ppw->index_mt_alpha]/a/H
-        + k2*(cD - c1)*ppw->pvecmetric[ppw->index_mt_eta]
-      )*pow(a,-2)
-    )/cD;
-
-    class_call(perturbations_rsa_delta_and_theta(ppr,pba,pth,ppt,k,y,a_prime_over_a,ppw->pvecthermo,ppw,ppt->error_message),
-      ppt->error_message,
-      ppt->error_message);
-  }
-
+  /* Include streaming dark radiation in the momentum before solving
+   * the coupled photon pressure and momentum constraints. */
   if ((pba->has_idr==_TRUE_)&&(ppw->approx[ppw->index_ap_rsa_idr] == (int)rsa_idr_on)) {
 
     class_call(perturbations_rsa_idr_delta_and_theta(ppr,pba,pth,ppt,k,y,a_prime_over_a,ppw->pvecthermo,ppw,ppt->error_message),
@@ -659,6 +635,59 @@ int perturbations_einstein_scalar_smg(
     ppw->rho_plus_p_theta += 4./3.*ppw->pvecback[pba->index_bg_rho_idr]*ppw->rsa_theta_idr;
   }
 
+  if (ppw->approx[ppw->index_ap_rsa] == (int)rsa_on) {
+
+    /* correction to the evolution of ur and g species in radiation streaming approximation due to non-negligible pressure at late-times */
+    ppw->pvecmetric[ppw->index_mt_rsa_p_smg] =
+    (
+      + (cK/M2 - cD)*ppw->delta_p
+      + 1./9.*(
+        - H*(c2 + 2.*cD)*ppw->pvecmetric[ppw->index_mt_h_prime]/a
+        + res*pow(H,2)*(c7*k2*pow(a*H,-2) + c6)*ppw->pvecmetric[ppw->index_mt_x_smg]
+        + res*H*(2.*c5*k2*pow(a*H,-2) + c4)*ppw->pvecmetric[ppw->index_mt_x_prime_smg]/a
+      )
+      + 2./9.*k2*(cD - c1)*ppw->pvecmetric[ppw->index_mt_eta]*pow(a,-2)
+    )/cD;
+
+    /* The remaining pressure correction is F eta', since
+     * 2 k^2 alpha - h' = 6 eta'. The RSA photon velocity itself depends
+     * on this pressure through reionisation. Evaluate eta' at zero
+     * correction, then solve P = P_base + F (eta'_0 - feedback P).
+     * Never use alpha left over from a previous RHS evaluation. */
+    if (c3 != 0. && ppr->radiation_streaming_approximation != rsa_null) {
+      const double base = ppw->pvecmetric[ppw->index_mt_rsa_p_smg];
+      const double momentum = ppw->rho_plus_p_theta;
+      const double density = ppw->delta_rho;
+      const double pressure = ppw->delta_p;
+      const double F = 2./3.*c3*k2/(a*a*a*H*cD);
+      double feedback = 0.;
+
+      ppw->pvecmetric[ppw->index_mt_rsa_p_smg] = 0.;
+      class_call(perturbations_rsa_delta_and_theta(ppr,pba,pth,ppt,k,y,a_prime_over_a,ppw->pvecthermo,ppw,ppt->error_message),
+                 ppt->error_message, ppt->error_message);
+      const double eta_prime_0 =
+        1.5*ppw->rho_plus_p_theta/k2/M2*a*a
+        - res*c0*a*H*ppw->pvecmetric[ppw->index_mt_x_smg]
+        - 0.5*res*cB*ppw->pvecmetric[ppw->index_mt_x_prime_smg];
+
+      /* Restore the totals before adding the final RSA contributions. */
+      ppw->rho_plus_p_theta = momentum;
+      ppw->delta_rho = density;
+      ppw->delta_p = pressure;
+      if (ppr->radiation_streaming_approximation == rsa_MD_with_reio) {
+        feedback = 27.*pow(a,4)*ppw->pvecback[pba->index_bg_rho_g]
+                   *ppw->pvecthermo[pth->index_th_dkappa]/(k2*k2*M2);
+      }
+      const double den = 1. + F*feedback;
+      class_test(den == 0. || !isfinite(den), ppt->error_message,
+                 "Singular RSA pressure correction at k=%g, a=%g.", k, a);
+      ppw->pvecmetric[ppw->index_mt_rsa_p_smg] = (base + F*eta_prime_0)/den;
+    }
+
+    class_call(perturbations_rsa_delta_and_theta(ppr,pba,pth,ppt,k,y,a_prime_over_a,ppw->pvecthermo,ppw,ppt->error_message),
+      ppt->error_message,
+      ppt->error_message);
+  }
 
   /* second equation involving total velocity */
   ppw->pvecmetric[ppw->index_mt_eta_prime] =
@@ -690,10 +719,8 @@ int perturbations_einstein_scalar_smg(
   (
     - 9.*cK*ppw->delta_p*pow(a,2)/M2
     + 2.*c1*k2*ppw->pvecmetric[ppw->index_mt_eta]
-    + a*H*(
-      + c2 + c3*k2*pow(a*H,-2)
-    )*ppw->pvecmetric[ppw->index_mt_h_prime]
-    - 2.*c3*pow(k2,2)*ppw->pvecmetric[ppw->index_mt_alpha]/a/H
+    + a*H*c2*ppw->pvecmetric[ppw->index_mt_h_prime]
+    - 6.*c3*k2*ppw->pvecmetric[ppw->index_mt_eta_prime]/a/H
     - res*a*H*(
       + c4 + 2.*c5*k2*pow(a*H,-2)
     )*ppw->pvecmetric[ppw->index_mt_x_prime_smg]
@@ -752,16 +779,14 @@ int perturbations_einstein_scalar_smg(
     (
       + 9./2.*cB*ppw->delta_p*pow(a,2)/M2/res
       - c10*k2*ppw->pvecmetric[ppw->index_mt_eta]/res
-      - 2./3.*cH*pow(k2,2)*ppw->pvecmetric[ppw->index_mt_alpha]/a/H/res
-      + a*H/res*(
-        + 1./3.*cH*k2*pow(a*H,-2) - c9
-      )*ppw->pvecmetric[ppw->index_mt_h_prime]
-      + (
-        + c13*k2 + c12*pow(a*H,2)
-      )*ppw->pvecmetric[ppw->index_mt_x_smg]
-      + H*a*(
-        - c3*k2*pow(a*H,-2) + c11
-      )*ppw->pvecmetric[ppw->index_mt_x_prime_smg]
+      /* Combine h' - 2 k^2 alpha = -6 eta' and use the momentum
+       * constraint. The k^2 x' terms cancel because c3 = cB cH.
+       * This avoids subtracting large terms near a zero of x'. */
+      + 2.*cH*c0*k2*ppw->pvecmetric[ppw->index_mt_x_smg]
+      - 3.*cH*a*ppw->rho_plus_p_theta/(H*M2*res)
+      - a*H/res*c9*ppw->pvecmetric[ppw->index_mt_h_prime]
+      + (c13*k2 + c12*pow(a*H,2))*ppw->pvecmetric[ppw->index_mt_x_smg]
+      + H*a*c11*ppw->pvecmetric[ppw->index_mt_x_prime_smg]
     )/cD;
 
     class_test(isnan(ppw->pvecmetric[ppw->index_mt_x_prime_prime_smg]),
