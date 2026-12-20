@@ -125,9 +125,46 @@ https://github.com/hiclass-code/hi_class_public
 
 For hi_class-specific updates, see this repository and the `gravity_models/` examples.
 
-## Support
+### Compare numerical results across revisions
 
-For support, please open an issue in the repository or refer to the [wiki](https://github.com/hiclass-code/hi_class_public/wiki).
+Run from the repository root with Python 3, NumPy, Git, tar and the usual
+CLASS build tools. Both builds run in temporary directories. The current
+side includes local edits and non-ignored new files. No checkout is required.
+
+```bash
+# Compare against the previous commit (first parent after a merge)
+python3 scripts/compare_versions.py
+
+# Compare uncommitted changes against the last commit
+python3 scripts/compare_versions.py HEAD
+
+# After merging master, check every example against the pre-merge branch
+python3 scripts/compare_versions.py HEAD^1 --all
+
+# Check the shared models against the incoming parent of a merge
+python3 scripts/compare_versions.py HEAD^2 --full
+
+# Select a commit, tag or branch and specific inputs
+python3 scripts/compare_versions.py master --models galileon_3 brans_dicke
+python3 scripts/compare_versions.py HEAD^1 --models gravity_models/mgclass_*.ini
+python3 scripts/compare_versions.py HEAD^1 --models minimal_dhost --keep
+```
+
+The default set covers Brans–Dicke, cubic Galileon, quartic Galileon with
+massive neutrinos, tracker quintessence and `propto_omega_bh`. Both binaries
+use the **current** input files. Choose models supported by both revisions.
+The script standardizes output settings to compare the level-3 background,
+matter power at z = 0 up to k = 0.1/Mpc, and TT through ell = 100.
+`--full` raises the limits to 10/Mpc and ell = 2500 and adds polarization
+and lensing. Additional tables such as cold matter plus baryon power are
+also checked. Use self-contained input files as each run has a fresh directory.
+
+The default requires identical numerical values at the precision written
+by CLASS. Use e.g. `--rtol 1e-6 --atol 1e-12` to allow differences up to
+`atol + rtol * abs(reference)` per value. Sampling grids must still match
+exactly. A nonzero exit status indicates differences outside tolerance,
+non-finite data, missing outputs or an unsuccessful build or run.
+Use `--keep` to retain the builds, inputs, logs and outputs for inspection.
 
 ## Weyl power and growth conventions
 
@@ -166,3 +203,7 @@ approximation's accuracy for every modified-gravity model.
 
 Regenerating datasets updates targets and reference tables; existing
 trained emulator weights are not changed by these code updates.
+
+## Support
+
+For support, please open an issue in the repository or refer to the [wiki](https://github.com/hiclass-code/hi_class_public/wiki).
