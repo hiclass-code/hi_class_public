@@ -4087,7 +4087,14 @@ int thermodynamics_calculate_recombination_quantities(
   pth->ds_rec=pth->rs_rec/(1.+pth->z_rec);
   pth->da_rec=pvecback[pba->index_bg_ang_distance];
   pth->ra_rec=pth->da_rec*(1.+pth->z_rec);
-  pth->angular_rescaling=pth->ra_rec/(pba->conformal_age-pth->tau_rec);
+  /* Use the exact flat-space ratio so roundoff cannot change the integer
+     multipole steps in the transfer module. */
+  if (pba->sgnK == 0) {
+    pth->angular_rescaling = 1.;
+  }
+  else {
+    pth->angular_rescaling = pth->ra_rec/(pba->conformal_age-pth->tau_rec);
+  }
 
   /** - find damping scale at recombination (using linear interpolation) */
   if (pth->compute_damping_scale == _TRUE_) {
