@@ -1,0 +1,96 @@
+name: Build and publish hiclassy
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  SMOKE: >-
+    python -c "import math; from hiclassy import HiClass;
+    c = HiClass(); c.set(dict(output='mPk', YHe='BBN', recombination='HyRec'));
+    c.compute(); s = c.sigma8(); print('sigma8', s); assert math.isfinite(s) and s > 0"
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install build twine
+          python -m build --sdist
+          python -m twine check --strict dist/*.tar.gz
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test -f "dist/hiclassy-${GITHUB_REF_NAME#v}.tar.gz"
+          fi
+      - name: Test the installed source distribution outside the checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python -m pip install dist/*.tar.gz
+          cd "$RUNNER_TEMP"
+          ${{ env.SMOKE }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dist-source
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  wheels:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: manylinux_x86_64
+          - runner: macos-15
+            platform: macosx_arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v6
+        with:
+          name: dist-source
+          path: dist
+      - name: Build and test wheels from the source archive
+        env:
+          CIBW_BUILD: 'cp3{10,11,12,13,14}-${{ matrix.platform }}'
+          CIBW_TEST_COMMAND: ${{ env.SMOKE }}
+        run: |
+          python -m pip install 'cibuildwheel>=3.2,<4' twine
+          python -m cibuildwheel dist/*.tar.gz --output-dir wheelhouse
+          python -m twine check --strict wheelhouse/*.whl
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dist-${{ matrix.platform }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  publish:
+    needs: [source, wheels]
+    if: >-
+      github.repository == 'hiclass-code/hi_class_public' &&
+      github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
