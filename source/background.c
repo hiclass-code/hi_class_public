@@ -637,7 +637,8 @@ int background_functions(
   /* Total pressure */
   pvecback[pba->index_bg_p_tot] = p_tot;
 
-  /* Derivative of total pressure w.r.t. conformal time */
+  /* Pressure derivative for the CLASS species in the perturbation sums.
+     The SMG pressure is included in p_tot, but its derivative is stored separately. */
   pvecback[pba->index_bg_p_tot_prime] = a*pvecback[pba->index_bg_H]*dp_dloga;
   if (pba->has_scf == _TRUE_) {
     /** The contribution of scf was not added to dp_dloga, add p_scf_prime here: */

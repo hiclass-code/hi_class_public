@@ -401,7 +401,7 @@ struct background
 
   int index_bg_rho_tot;       /**< Total density */
   int index_bg_p_tot;         /**< Total pressure */
-  int index_bg_p_tot_prime;   /**< Conf. time derivative of total pressure */
+  int index_bg_p_tot_prime;   /**< Conformal pressure derivative of CLASS species, excluding SMG */
 
   int index_bg_Omega_r;       /**< relativistic density fraction (\f$ \Omega_{\gamma} + \Omega_{\nu r} \f$) */
 

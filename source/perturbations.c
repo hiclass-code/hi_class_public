@@ -8521,8 +8521,10 @@ int perturbations_total_stress_energy(
         p_fld = w_fld*rho_fld;
         rho_fld_prime = -3*a_prime_over_a*(rho_fld+p_fld);
         p_fld_prime = w_prime_fld*rho_fld-3*a_prime_over_a*(1+w_fld)*p_fld;
-        rho_t = ppw->pvecback[pba->index_bg_rho_tot] - rho_fld;
-        p_t = ppw->pvecback[pba->index_bg_p_tot] - p_fld;
+        /* Match the species in ppw->rho_plus_p_tot and p_tot_prime.
+           SMG is in the metric equations and fld has yet to be added. */
+        rho_t = ppw->pvecback[pba->has_smg ? pba->index_bg_rho_tot_wo_smg : pba->index_bg_rho_tot] - rho_fld;
+        p_t = ppw->pvecback[pba->has_smg ? pba->index_bg_p_tot_wo_smg : pba->index_bg_p_tot] - p_fld;
         rho_t_prime = -3*a_prime_over_a*(rho_t+p_t);
         p_t_prime = ppw->pvecback[pba->index_bg_p_tot_prime]-p_fld_prime;
         /** Compute background quantities X,Y,Z and their derivatives. */
