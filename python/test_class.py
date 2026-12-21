@@ -67,10 +67,13 @@ Comparing output: When the flag 'COMPARE_OUTPUT_GAUGE' is set to true, the code 
 rerun CLASS for each case under Newtonian gauge and then compare Cl's and
 matter power spectrum. If the two are not close enough, it will generate a
 PDF plot of this and save it in the 'fail' folder.
+
+When the flag 'COMPARE_OUTPUT_REF' is set to true, the code compares each case
+with a reference version installed as 'classyref'. Cases using an input parameter
+that the reference does not know yet (listed in INPUT_NOT_IN_REFERENCE) are not
+compared.
 """
 from __future__ import print_function
-from six import iteritems
-#from future.utils import iteritems
 import matplotlib as mpl
 mpl.use('Agg')
 
@@ -79,10 +82,20 @@ import matplotlib.pyplot as plt
 import numpy as np
 import os
 import shutil
+import sys
+import tempfile
 import unittest
 
-from hiclassy import HiClass
-from hiclassy import CosmoSevereError
+# Ensure that tests use the installed hiclassy package.
+_here = os.path.dirname(os.path.realpath(__file__))
+_original_path = sys.path.copy()
+try:
+    sys.path = [p for p in sys.path if p and p != _here]
+    from hiclassy import HiClass
+    from hiclassy import CosmoSevereError
+    from hiclassy import CosmoComputationError
+finally:
+    sys.path = _original_path
 from math import log10
 from matplotlib.offsetbox import AnchoredText
 from nose.plugins.attrib import attr
@@ -98,10 +111,11 @@ VALGRIND_MODE = bool(int(os.getenv('VALGRIND_MODE', '0')))
 TEST_LEVEL = int(os.getenv('TEST_LEVEL', '0')) # 0 <= TEST_LEVEL <= 3
 
 if COMPARE_OUTPUT_REF:
+    # No silent fallback: without classyref, COMPARE_OUTPUT_REF=1 would test nothing.
     try:
         import classyref
-    except:
-        COMPARE_OUTPUT_REF = False
+    except ImportError as err:
+        raise ImportError("COMPARE_OUTPUT_REF=1 needs the reference version installed as 'classyref'") from err
 # Define bounds on the relative and absolute errors of C(l) and P(k)
 # between reference, Newtonian and Synchronous gauge
 COMPARE_CL_RELATIVE_ERROR = 3e-3
@@ -111,6 +125,15 @@ COMPARE_PK_RELATIVE_ERROR = 1e-2
 COMPARE_PK_RELATIVE_ERROR_GAUGE = 5*1e-2
 COMPARE_PK_ABSOLUTE_ERROR = 1e-20
 COMPARE_SHOOTING_RELATIVE_ERROR = 1e-5
+
+# Input parameters which may not exist yet in the reference version
+# (classyref), because they are introduced by the version being tested.
+# Scenarios using them are not compared with the reference. This list
+# can be emptied once the reference contains these parameters.
+INPUT_NOT_IN_REFERENCE = ['selection_file']
+
+# Example file of tabulated selection functions (see explanatory.ini)
+SELECTION_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', 'myselection_bins.dat')
 
 # Dictionary of models to test the wrapper against. Each of these scenario will
 # be run against all the possible output choices (nothing, tCl, mPk, etc...),
@@ -145,6 +168,11 @@ if TEST_LEVEL > 0:
     CLASS_INPUT['Mnu'] = (
         [{'N_ur': 0.0, 'N_ncdm': 1, 'm_ncdm': 0.06, 'deg_ncdm': 3.0},
         {'N_ur': 1.5, 'N_ncdm': 1, 'm_ncdm': 0.03, 'deg_ncdm': 1.5}],
+        'normal')
+
+    CLASS_INPUT['Selection'] = (
+        [{'selection': 'tabulated', 'selection_file': SELECTION_FILE,
+          'selection_bias': '1., 1.5, 2.', 'non_diagonal': 2}],
         'normal')
 
 if TEST_LEVEL > 1:
@@ -205,11 +233,11 @@ if TEST_LEVEL > 2:
 FULL_SETTINGS = {'output':'mPk mTk vTk tCl pCl lCl sCl nCl','P_k_max_1/Mpc': 2,'lensing':'yes','modes':'s,t'}
 
 if POWER_ALL:
-    for k, v in iteritems(CLASS_INPUT):
+    for k, v in CLASS_INPUT.items():
         models, state = v
         CLASS_INPUT[k] = (models, 'power')
 if VALGRIND_MODE:
-    for k, v in iteritems(CLASS_INPUT):
+    for k, v in CLASS_INPUT.items():
         if k == 'Output_spectra':
             continue
         models, state = v
@@ -254,7 +282,7 @@ def powerset(iterable):
         itertools.combinations(xs, n) for n in range(1, len(xs)+1))
 
 def custom_name_func(testcase_func, param_num, param):
-    special_keys = ['N_ncdm','Pk_ini_type','ic','Neff','sigma8','S8','theta_s_100','tau_reio']
+    special_keys = ['N_ncdm','Pk_ini_type','ic','Neff','sigma8','S8','theta_s_100','tau_reio','selection']
     somekeys = []
     for key in param.args[0]:
         if key in special_keys:
@@ -407,7 +435,7 @@ class TestClass(unittest.TestCase):
                           self.assertIsNotNone(cl, "raw_cl returned nothing")
                           self.assertEqual(cl_length, 101, "raw_cl returned wrong size")
                 if elem == 'mPk':
-                    pk = self.cosmo.pk(0.1, 0)
+                    pk = self.cosmo.get_pk_all(0.1, 0)
                     self.assertIsNotNone(pk, "pk returned nothing")
             # Negative tests of output functions
             if not any([elem in cl_dict for elem in output.split()]):
@@ -415,16 +443,20 @@ class TestClass(unittest.TestCase):
                 self.assertRaises(CosmoSevereError, self.cosmo.raw_cl, 100)
             if 'mPk' not in output.split():
                 # testing absence of mPk
-                self.assertRaises(CosmoSevereError, self.cosmo.pk, 0.1, 0)
+                self.assertRaises(CosmoSevereError, self.cosmo.get_pk_all, 0.1, 0)
 
-        if COMPARE_OUTPUT_REF or COMPARE_OUTPUT_GAUGE:
+        # Without output, CLASS computes no perturbations and does not read
+        # 'gauge' (unread input is an error), so there is no Newtonian run.
+        has_perturbations = bool(self.scenario.get('output', '').split())
+
+        if has_perturbations and (COMPARE_OUTPUT_REF or COMPARE_OUTPUT_GAUGE):
             # Now compute same scenario in Newtonian gauge
             self.cosmo_newt.set(
                 dict(list(self.verbose.items())+list(self.scenario.items())))
             self.cosmo_newt.set({'gauge': 'newtonian'})
             self.cosmo_newt.compute()
 
-        if COMPARE_OUTPUT_GAUGE:
+        if has_perturbations and COMPARE_OUTPUT_GAUGE:
             # Compare synchronous and Newtonian gauge
             self.assertTrue(
                 self.cosmo_newt.state,
@@ -432,7 +464,7 @@ class TestClass(unittest.TestCase):
 
             self.compare_output(self.cosmo, "Synchronous", self.cosmo_newt, 'Newtonian', COMPARE_CL_RELATIVE_ERROR_GAUGE, COMPARE_PK_RELATIVE_ERROR_GAUGE)
 
-        if COMPARE_OUTPUT_REF:
+        if COMPARE_OUTPUT_REF and not any(key in self.scenario for key in INPUT_NOT_IN_REFERENCE):
             # Compute reference models in both gauges and compare
             cosmo_ref = classyref.Class()
             cosmo_ref.set(self.cosmo.pars)
@@ -440,11 +472,161 @@ class TestClass(unittest.TestCase):
             status = self.compare_output(cosmo_ref, "Reference", self.cosmo, 'Synchronous', COMPARE_CL_RELATIVE_ERROR, COMPARE_PK_RELATIVE_ERROR)
             assert status, 'Reference comparison failed in Synchronous gauge!'
 
-            cosmo_ref = classyref.Class()
-            cosmo_ref.set(self.cosmo_newt.pars)
-            cosmo_ref.compute()
-            self.compare_output(cosmo_ref, "Reference", self.cosmo_newt, 'Newtonian', COMPARE_CL_RELATIVE_ERROR, COMPARE_PK_RELATIVE_ERROR)
-            assert status, 'Reference comparison failed in Newtonian gauge!'
+            if has_perturbations:
+                cosmo_ref = classyref.Class()
+                cosmo_ref.set(self.cosmo_newt.pars)
+                cosmo_ref.compute()
+                status = self.compare_output(cosmo_ref, "Reference", self.cosmo_newt, 'Newtonian', COMPARE_CL_RELATIVE_ERROR, COMPARE_PK_RELATIVE_ERROR)
+                assert status, 'Reference comparison failed in Newtonian gauge!'
+
+    @parameterized.expand([
+        ('lambda_0p3_guess_below', 0.3, 1.e-9),
+        ('lambda_1_guess_below', 1.0, 1.e-9),
+        ('lambda_1p5_guess_below', 1.5, 1.e-9),
+        ('lambda_1p5_guess_close', 1.5, 1.e-7),
+    ])
+    @attr('test_scenario')
+    def test_scf_amplitude_shooting(self, name, slope, guess):
+        """Check that shooting for the amplitude A of V = exp(-lambda phi) [phi^100 + A] reaches Omega_scf, so that H(z=0) = H0"""
+        # The root is A ~ 1e-7, while the user's guess with dxdy = 1 brackets it in [guess, ~1]
+        self.cosmo.set({'h': 0.67, 'Omega_scf': 0.69, 'attractor_ic_scf': 'no', 'scf_tuning_index': 2,
+                        'scf_parameters': '%g, 100., %g, 0., 0., 0.' % (slope, guess)})
+        self.cosmo.compute(level=['background'])
+        H0 = self.cosmo.h()*1.e5/2.99792458e8
+        background = self.cosmo.get_background()
+        self.assertLess(abs(background['(.)rho_scf'][-1]/H0**2/0.69-1.), COMPARE_SHOOTING_RELATIVE_ERROR)
+        self.assertLess(abs(self.cosmo.Hubble(0)/H0-1.), COMPARE_SHOOTING_RELATIVE_ERROR)
+
+    @attr('test_scenario')
+    def test_failed_shooting_is_a_computation_error(self):
+        """Check that a theta_s that cannot be reached raises CosmoComputationError, also when the input is read again with the unknown of the failed shooting"""
+        # Omega_m and omega_b are converted with h: a failed shooting must not hand over h = 0
+        self.cosmo.set({'100*theta_s': 5., 'Omega_m': 0.3, 'omega_b': 0.022})
+        with self.assertRaises(CosmoComputationError):
+            self.cosmo.compute(level=['background'])
+
+    @attr('test_scenario')
+    def test_numjac_nan_column(self):
+        """Check that derivatives that are NaN in every component stop the stiff integrator with an error, not a segmentation fault"""
+        # V = exp(-lambda phi) [(phi - B)^alpha + A] is NaN for phi < B when alpha = 0.5: phi starts at 0 < B = 1
+        self.cosmo.set({'Omega_scf': 0.69, 'attractor_ic_scf': 'no', 'scf_tuning_index': 2,
+                        'scf_parameters': '0., 0.5, 1e-7, 1., 0., 0.'})
+        with self.assertRaises(CosmoComputationError) as context:
+            self.cosmo.compute(level=['background'])
+        self.assertIn('numerical jacobian is NaN in every row', str(context.exception))
+
+    @parameterized.expand([
+        ('ragged_columns', '0.0 1.0 0.0\n0.5 2.0 1.0\n1.0 0.0\n'),
+        ('decreasing_z', '0.0 1.0\n0.5 2.0\n0.4 0.0\n'),
+        ('negative_dNdz', '0.0 1.0\n0.5 -2.0\n1.0 0.0\n'),
+        ('empty_bin', '0.0 1.0 0.0\n0.5 2.0 0.0\n1.0 0.0 0.0\n'),
+        ('unordered_bins', '0.0 0.0 1.0\n0.5 1.0 2.0\n1.0 2.0 0.0\n'),
+        ('single_column', '0.0\n0.5\n1.0\n'),
+        ('too_long_line', '0.0 1.0\n0.5 ' + '0'*9000 + '1.0\n1.0 0.0\n'),
+    ])
+    @attr('test_scenario')
+    def test_selection_file_malformed(self, name, content):
+        """Check that malformed files of tabulated selection functions are rejected"""
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.dat', delete=False) as f:
+            f.write(content)
+            filename = f.name
+        try:
+            self.cosmo.set({'output': 'nCl', 'l_max_lss': 100,
+                            'selection': 'tabulated', 'selection_file': filename})
+            self.assertRaises(CosmoSevereError, self.cosmo.compute)
+        finally:
+            os.remove(filename)
+
+    @attr('test_scenario')
+    def test_selection_file_inconsistent_input(self):
+        """Check that tabulated selection functions cannot be combined with dNdz_selection, and need a file"""
+        self.cosmo.set({'output': 'nCl', 'l_max_lss': 100,
+                        'selection': 'tabulated', 'selection_file': SELECTION_FILE,
+                        'dNdz_selection': 'analytic'})
+        self.assertRaises(CosmoSevereError, self.cosmo.compute)
+        self.cosmo.struct_cleanup()
+        self.cosmo.empty()
+        self.cosmo.set({'output': 'nCl', 'l_max_lss': 100, 'selection': 'tabulated'})
+        self.assertRaises(CosmoSevereError, self.cosmo.compute)
+        self.cosmo.struct_cleanup()
+        self.cosmo.empty()
+        self.cosmo.set({'output': 'nCl', 'l_max_lss': 100,
+                        'selection': 'tabulated', 'selection_file': '/nonexistent/selection.dat'})
+        self.assertRaises(CosmoSevereError, self.cosmo.compute)
+
+    @attr('test_scenario')
+    def test_cmb_tt_at_small_l_max(self):
+        """Check that the TT spectrum up to l = 200 is the same for l_max_scalars = 200 and l_max_scalars = 1000"""
+        self.cosmo.set({'output': 'tCl', 'l_max_scalars': 200})
+        self.cosmo.compute()
+        tt_200 = self.cosmo.raw_cl(200)['tt'][2:]
+        self.cosmo_newt.set({'output': 'tCl', 'l_max_scalars': 1000})
+        self.cosmo_newt.compute()
+        tt_1000 = self.cosmo_newt.raw_cl(200)['tt'][2:]
+        self.assertLess(np.max(np.abs(tt_200/tt_1000-1.)), 1.e-3)
+
+    @attr('test_scenario')
+    def test_evolver_choice(self):
+        """Check that decaying dark matter gets the evolver ndf15 and LambdaCDM rkdp45, whatever the same Class object computed before"""
+        lcdm = {'output': 'mPk', 'P_k_max_1/Mpc': 2}
+        dcdm = dict(lcdm, Omega_dcdmdr=0.05, Gamma_dcdm=100.)
+        # Decaying dark matter in a new Class object: the default must be ndf15 (evolver = 1)
+        self.cosmo.set(dcdm)
+        self.cosmo.compute()
+        self.cosmo_newt.set(dict(dcdm, evolver=1))
+        self.cosmo_newt.compute()
+        self.assertLess(abs(self.cosmo.sigma8()/self.cosmo_newt.sigma8()-1.), 1.e-7)
+        # LambdaCDM in the Class object that computed decaying dark matter: the default must be rkdp45 (evolver = 2)
+        self.cosmo.struct_cleanup()
+        self.cosmo.empty()
+        self.cosmo.set(lcdm)
+        self.cosmo.compute()
+        self.cosmo_newt.struct_cleanup()
+        self.cosmo_newt.empty()
+        self.cosmo_newt.set(dict(lcdm, evolver=2))
+        self.cosmo_newt.compute()
+        self.assertLess(abs(self.cosmo.sigma8()/self.cosmo_newt.sigma8()-1.), 1.e-7)
+
+    @parameterized.expand([
+        ('optimal', 'optimal'),
+        ('tam', 'tam'),
+    ])
+    @attr('test_scenario')
+    def test_tensors_in_closed_universe(self, name, hierarchy):
+        """Check that tensor modes run in a closed universe, where q_max is below the flat approximation"""
+        self.cosmo.set({'output': 'tCl pCl', 'modes': 't', 'r': 0.1, 'l_max_tensors': 600,
+                        'Omega_k': -0.01, 'hierarchy': hierarchy})
+        self.cosmo.compute()
+        cl = self.cosmo.raw_cl()
+        for spectrum in ['tt', 'ee', 'bb']:
+            self.assertTrue(np.all(np.isfinite(cl[spectrum][2:])))
+            self.assertTrue(np.all(cl[spectrum][2:] > 0.))
+
+    @parameterized.expand([
+        ('iso_optimal', {'ic_v': 'iso'}),
+        ('oct_optimal', {'ic_v': 'oct'}),
+        ('iso_tam', {'ic_v': 'iso', 'hierarchy': 'tam'}),
+        ('oct_tam', {'ic_v': 'oct', 'hierarchy': 'tam'}),
+        ('oct_tam_open', {'ic_v': 'oct', 'hierarchy': 'tam', 'Omega_k': 0.05}),
+        ('oct_tam_closed', {'ic_v': 'oct', 'hierarchy': 'tam', 'Omega_k': -0.05}),
+        # Both gauges must use the same momentum bins of the ncdm
+        ('oct_ncdm_exact', {'ic_v': 'oct', 'N_ur': 2.0328, 'N_ncdm': 1, 'm_ncdm': 0.5,
+                            'vector_method': 'exact',
+                            'tol_ncdm_synchronous': 1.e-5, 'tol_ncdm_newtonian': 1.e-5}),
+    ])
+    @attr('test_scenario')
+    def test_vector_gauge_invariance(self, name, settings):
+        """Check that the vector C_l are the same in the synchronous and the Newtonian gauge"""
+        settings = dict(settings, output='tCl pCl', modes='v')
+        self.cosmo.set(dict(settings, gauge='synchronous'))
+        self.cosmo.compute()
+        self.cosmo_newt.set(dict(settings, gauge='newtonian'))
+        self.cosmo_newt.compute()
+        cl_sync = self.cosmo.raw_cl()
+        cl_newt = self.cosmo_newt.raw_cl()
+        for spectrum in ['tt', 'ee', 'bb']:
+            self.assertLess(np.max(np.abs(cl_newt[spectrum][2:]/cl_sync[spectrum][2:]-1.)),
+                            COMPARE_CL_RELATIVE_ERROR, spectrum)
 
     def has_incompatible_input(self):
 
@@ -536,6 +718,16 @@ class TestClass(unittest.TestCase):
             if 'output' not in self.scenario:
                 should_fail = True
 
+        # If we have specified selection functions, we must have number count
+        # or galaxy lensing Cl's, otherwise they will not be read (which is an error).
+        if 'selection' in self.scenario:
+            if 'output' not in self.scenario:
+                should_fail = True
+            else:
+                output = self.scenario['output'].split()
+                if not any(elem in output for elem in ['nCl', 'dCl', 'sCl']):
+                    should_fail = True
+
         return should_fail
 
     def compare_output(self, reference, reference_name, candidate, candidate_name, rtol_cl, rtol_pk):
@@ -595,8 +787,8 @@ class TestClass(unittest.TestCase):
             if self.scenario['output'].find('mPk') != -1:
                 # testing equality of Pk
                 k = np.logspace(-2, log10(self.scenario['P_k_max_1/Mpc']), 50)
-                reference_pk = np.array([reference.pk(elem, 0) for elem in k])
-                candidate_pk = np.array([candidate.pk(elem, 0) for elem in k])
+                reference_pk = np.array([reference.get_pk_all(elem, 0) for elem in k])
+                candidate_pk = np.array([candidate.get_pk_all(elem, 0) for elem in k])
                 try:
                     np.testing.assert_allclose(
                         reference_pk,

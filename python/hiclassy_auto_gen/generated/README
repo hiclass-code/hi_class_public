@@ -1,0 +1,3 @@
+The generator writes hiclassy_sizes.py and hiclassy_structures.pyx here
+as intermediate files when building the automatic hi_class wrapper.
+Keep this README in the repository so the directory exists on a fresh checkout.

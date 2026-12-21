@@ -23,7 +23,11 @@ int get_gravity_coefficients_smg(struct background * pba,
                                  double * c9, double * c10, double * c11, double * c12,
                                  double * c13, double * c14, double * c15, double * c16,
                                  double * res_p, double *  cD_p, double *  cB_p, double *  cH_p,
-                                 double * c9_p, double * c10_p, double * c12_p, double * c13_p);
+                                 double * c0_p, double * c9_p, double * c10_p, double * c12_p,
+                                 double * c13_p);
+
+int perturbations_qs_table_init_smg(struct background * pba,
+                                    struct perturbations * ppt);
 
 int perturbations_tests_smg(struct precision * ppr,
                             struct background * pba,
@@ -54,6 +58,7 @@ int perturbations_print_variables_smg(struct precision * ppr,
                                       int * ptr_storeidx);
 
 int perturbations_get_h_prime_ic_from_00_smg(struct background * pba,
+                                             struct perturbations * ppt,
                                              struct perturbations_workspace * ppw,
                                              double k,
                                              double eta,
@@ -110,6 +115,10 @@ int perturbations_verbose_qs_smg(struct perturbations_workspace * ppw,
                                  int * ap_ini,
                                  int * ap_end);
 
+int perturbations_refresh_qs_smg(struct perturbations_parameters_and_workspace * ppaw,
+                                 double tau,
+                                 const int * pa_new);
+
 int perturbations_vector_init_qs_smg(struct perturbations_workspace * ppw,
                                      struct perturbations_vector * ppv,
                                      int * pa_old);
@@ -118,6 +127,7 @@ int get_x_x_prime_qs_smg(struct precision * ppr,
                          struct background * pba,
                          struct perturbations * ppt,
                          struct perturbations_workspace * ppw,
+                         const double * y,
                          double k,
                          double * x_qs_smg,
                          double * x_prime_qs_smg);
@@ -229,14 +239,6 @@ int test_ini_grav_ic_smg(struct precision * ppr,
 int test_ini_extfld_ic_smg(struct precision * ppr,
                            struct background * pba,
                            struct perturbations * ppt);
-
-int calc_extfld_ampl_smg(int n,  double kin, double bra, double dbra,
-                         double run, double ten, double DelM2, double Omx,
-                         double wx, double l1, double l2, double l3,
-                         double l4, double l5, double l6,double l7, double l8,
-                         double cs2num, double Dd, double ic_regulator_smg,
-                         double * amplitude);
-
 
 #ifdef __cplusplus
 }

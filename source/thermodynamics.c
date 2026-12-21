@@ -1,3 +1,22 @@
+/* ===================================================================== */
+/* This is CLASS, the Cosmic Linear Anisotropy Solving System            */
+/* Copyright (C) 2026  Julien Lesgourgues, Thomas Tram, Nils Schoeneberg */
+/*                                                                       */
+/*  This library is free software; you can redistribute it and/or        */
+/*  modify it under the terms of the GNU Lesser General Public           */
+/*  License as published by the Free Software Foundation; either         */
+/*  version 3 of the License, or (at your option) any later version.     */
+/*                                                                       */
+/*  This library is distributed in the hope that it will be useful,      */
+/*  but WITHOUT ANY WARRANTY; without even the implied warranty of       */
+/*  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU    */
+/*  Lesser General Public License for more details.                      */
+/*                                                                       */
+/*  You should have received a copy of the GNU Lesser General Public     */
+/*  License along with this library;                                     */
+/*  if not, see <https://www.gnu.org/licenses/>.                         */
+/* ===================================================================== */
+
 /** @file thermodynamics.c Documented thermodynamics module
  *
  * * Julien Lesgourgues, 6.09.2010
@@ -286,6 +305,142 @@ int thermodynamics_at_z(
 }
 
 /**
+ * Function for formatting the titles to be output
+ *
+ * @param pba        Input: pointer to background structure
+ * @param pth        Input: pointer to the thermodynamics structure
+ * @param titles     Input: titles string containing all titles
+ * @return the error status
+ */
+
+int thermodynamics_output_titles(
+                                 struct background * pba,
+                                 struct thermodynamics *pth,
+                                 char titles[_MAXTITLESTRINGLENGTH_]
+                                 ) {
+
+  class_store_columntitle(titles,"scale factor a",_TRUE_);
+  class_store_columntitle(titles,"z",_TRUE_);
+  class_store_columntitle(titles,"conf. time [Mpc]",_TRUE_);
+  class_store_columntitle(titles,"x_e",_TRUE_);
+  class_store_columntitle(titles,"kappa' [Mpc^-1]",_TRUE_);
+  //class_store_columntitle(titles,"kappa''",_TRUE_);
+  //class_store_columntitle(titles,"kappa'''",_TRUE_);
+  class_store_columntitle(titles,"exp(-kappa)",_TRUE_);
+  class_store_columntitle(titles,"g [Mpc^-1]",_TRUE_);
+  //class_store_columntitle(titles,"g'",_TRUE_);
+  //class_store_columntitle(titles,"g''",_TRUE_);
+  class_store_columntitle(titles,"Tb [K]",_TRUE_);
+  class_store_columntitle(titles,"dTb [K]",_TRUE_);
+  class_store_columntitle(titles,"w_b",_TRUE_);
+  class_store_columntitle(titles,"c_b^2",_TRUE_);
+  if (pba->has_idm == _TRUE_) {
+    class_store_columntitle(titles,"T_idm [K]",_TRUE_);
+    class_store_columntitle(titles,"c_idm^2",_TRUE_);
+    if (pth->has_idm_g == _TRUE_) {
+      class_store_columntitle(titles,"dmu_idm_g",_TRUE_);
+      class_store_columntitle(titles,"ddmu_idm_g",_TRUE_);
+    }
+    if (pth->has_idm_b==_TRUE_){
+      class_store_columntitle(titles,"R_idm_b",_TRUE_);
+    }
+    if (pth->has_idm_dr == _TRUE_){
+      class_store_columntitle(titles,"dmu_idm_dr",_TRUE_);
+      class_store_columntitle(titles,"tau_idm_dr",_TRUE_);
+      class_store_columntitle(titles,"tau_idr",_TRUE_);
+      class_store_columntitle(titles,"g_idm_dr [Mpc^-1]",_TRUE_);
+    }
+  }
+  if (pba->has_idr == _TRUE_) {
+    class_store_columntitle(titles, "T_idr [K]", _TRUE_);
+    class_store_columntitle(titles,"dmu_idr",_TRUE_);
+  }
+  class_store_columntitle(titles,"kappa_b",_TRUE_); // baryon optical depth
+  //class_store_columntitle(titles,"max. rate",_TRUE_);
+  class_store_columntitle(titles,"r_d",pth->compute_damping_scale);
+
+  return _SUCCESS_;
+}
+
+/**
+ * Output the data for the output into files
+ *
+ * @param pba                 Input: pointer to background structure
+ * @param pth                 Input: pointer to the thermodynamics structure
+ * @param data                Input: pointer to data file
+ * @return the error status
+ */
+
+int thermodynamics_output_data(
+                               struct background * pba,
+                               struct thermodynamics *pth,
+                               double *data
+                               ) {
+
+  int index_z, storeidx;
+  double *dataptr, *pvecthermo;
+  double z,tau;
+
+  // pth->number_of_thermodynamics_titles = get_number_of_titles(pth->thermodynamics_titles);
+  // pth->size_thermodynamics_data = pth->number_of_thermodynamics_titles*pth->tt_size;
+
+  /* Store quantities: */
+  for (index_z=0; index_z<pth->tt_size; index_z++) {
+    dataptr = data + index_z*pth->number_of_titles;
+    pvecthermo = pth->thermodynamics_table+index_z*pth->th_size;
+    z = pth->z_table[index_z];
+    storeidx=0;
+
+    class_call(background_tau_of_z(pba, z, &tau),
+               pba->error_message,
+               pth->error_message);
+
+    class_store_double(dataptr,1./(1.+z),_TRUE_,storeidx);
+    class_store_double(dataptr,z,_TRUE_,storeidx);
+    class_store_double(dataptr,tau,_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_xe],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_dkappa],_TRUE_,storeidx);
+    //class_store_double(dataptr,pvecthermo[pth->index_th_ddkappa],_TRUE_,storeidx);
+    //class_store_double(dataptr,pvecthermo[pth->index_th_dddkappa],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_exp_m_kappa],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_g],_TRUE_,storeidx);
+    //class_store_double(dataptr,pvecthermo[pth->index_th_dg],_TRUE_,storeidx);
+    //class_store_double(dataptr,pvecthermo[pth->index_th_ddg],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_Tb],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_dTb],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_wb],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_cb2],_TRUE_,storeidx);
+    if (pba->has_idm == _TRUE_) {
+      class_store_double(dataptr,pvecthermo[pth->index_th_T_idm],_TRUE_,storeidx);
+      class_store_double(dataptr,pvecthermo[pth->index_th_c2_idm],_TRUE_,storeidx);
+      if (pth->has_idm_g == _TRUE_) {
+        class_store_double(dataptr,pvecthermo[pth->index_th_dmu_idm_g],_TRUE_,storeidx);
+        class_store_double(dataptr,pvecthermo[pth->index_th_ddmu_idm_g],_TRUE_,storeidx);
+      }
+      if (pth->has_idm_b == _TRUE_){
+        class_store_double(dataptr,pvecthermo[pth->index_th_R_idm_b],_TRUE_,storeidx);
+      }
+      if (pth->has_idm_dr == _TRUE_){
+        class_store_double(dataptr,pvecthermo[pth->index_th_dmu_idm_dr],_TRUE_,storeidx);
+        class_store_double(dataptr,pvecthermo[pth->index_th_tau_idm_dr],_TRUE_,storeidx);
+        class_store_double(dataptr,pvecthermo[pth->index_th_tau_idr],_TRUE_,storeidx);
+        class_store_double(dataptr,pvecthermo[pth->index_th_g_idm_dr],_TRUE_,storeidx);
+      }
+    }
+    if (pba->has_idr == _TRUE_) {
+      class_store_double(dataptr, pvecthermo[pth->index_th_T_idr],_TRUE_,storeidx);
+      class_store_double(dataptr,pvecthermo[pth->index_th_dmu_idr],_TRUE_,storeidx);
+    }
+    class_store_double(dataptr,pvecthermo[pth->index_th_kappa_b],_TRUE_,storeidx); // baryon optical depth
+    //class_store_double(dataptr,pvecthermo[pth->index_th_rate],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecthermo[pth->index_th_r_d],pth->compute_damping_scale,storeidx);
+
+  }
+
+  return _SUCCESS_;
+}
+
+/**
  * Initialize the thermodynamics structure, and in particular the
  * thermodynamics interpolation table.
  *
@@ -306,10 +461,10 @@ int thermodynamics_init(
   /** - define local variables */
 
   /* vector of background values for calling background_at_tau */
-  double * pvecback;
+  double * pvecback = NULL;
 
   /* structures for storing temporarily information on recombination and reionization */
-  struct thermo_workspace * ptw;
+  struct thermo_workspace * ptw = NULL;
 
   pth->has_idm_g = pba->has_idm && (pth->u_idm_g > 0.);
   pth->has_idm_dr = pba->has_idm && (pba->has_idr && pth->a_idm_dr > 0.);
@@ -365,58 +520,73 @@ int thermodynamics_init(
   /*  in the case of idm, we need to adapt the start of integration time,
       to be sure we capture the time at which the two species are still coupled.
       This is after thermo_workspace was allocated to set the has_ap_idmtca flag*/
-  class_call(thermodynamics_obtain_z_ini(ppr,pba,pth, ptw),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(thermodynamics_obtain_z_ini(ppr,pba,pth, ptw),
+                    pth->error_message,
+                    pth->error_message,
+                    free(ptw));
 
-  class_call(thermodynamics_workspace_init(ppr,pba,pth,ptw),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(thermodynamics_workspace_init(ppr,pba,pth,ptw),
+                    pth->error_message,
+                    pth->error_message,
+                    free(ptw));
 
-  class_call(thermodynamics_indices(pba,pth,ptw),
-             pth->error_message,
-             pth->error_message);
+  /* From here on, an error frees the workspace, pvecback and the tables (allocated in thermodynamics_lists()) */
+  pth->z_table = NULL;
+  pth->tau_table = NULL;
+  pth->thermodynamics_table = NULL;
+  pth->d2thermodynamics_dz2_table = NULL;
+
+  class_call_except(thermodynamics_indices(pba,pth,ptw),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_free_after_error(pth,ptw,pvecback,_FALSE_));
 
   class_alloc(pvecback,pba->bg_size*sizeof(double),pba->error_message);
 
-  class_call(thermodynamics_lists(ppr,pba,pth,ptw),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(thermodynamics_lists(ppr,pba,pth,ptw),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_free_after_error(pth,ptw,pvecback,_FALSE_));
 
   /** - initialize injection struct (not temporary) */
   if (pth->has_exotic_injection == _TRUE_) {
-    class_call(injection_init(ppr,
-                              pba,
-                              pth),
-               (pth->in).error_message,
-               pth->error_message);
+    class_call_except(injection_init(ppr,
+                                     pba,
+                                     pth),
+                      (pth->in).error_message,
+                      pth->error_message,
+                      thermodynamics_free_after_error(pth,ptw,pvecback,_FALSE_));
   }
 
   /** - assign reionisation parameters */
-  class_call(thermodynamics_set_parameters_reionization(ppr,
-                                                        pba,
-                                                        pth,
-                                                        ptw->ptrp),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(thermodynamics_set_parameters_reionization(ppr,
+                                                               pba,
+                                                               pth,
+                                                               ptw->ptrp),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_free_after_error(pth,ptw,pvecback,pth->has_exotic_injection));
 
   /** - solve recombination and reionization and store values of \f$ z, x_e, d \kappa / d \tau, T_b, c_b^2 \f$  */
-  class_call(thermodynamics_solve(ppr,pba,pth,ptw,pvecback),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(thermodynamics_solve(ppr,pba,pth,ptw,pvecback),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_free_after_error(pth,ptw,pvecback,pth->has_exotic_injection));
 
   /** - the differential equation system is now completely solved  */
 
   /** - fill missing columns (quantities not computed during the differential evolution but related) */
-  class_call(thermodynamics_calculate_remaining_quantities(ppr,pba,pth,pvecback),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(thermodynamics_calculate_remaining_quantities(ppr,pba,pth,pvecback),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_free_after_error(pth,ptw,pvecback,pth->has_exotic_injection));
 
   /** - write information on thermal history in standard output */
   if (pth->thermodynamics_verbose > 0) {
-    class_call(thermodynamics_output_summary(pba,pth),
-               pth->error_message,
-               pth->error_message);
+    class_call_except(thermodynamics_output_summary(pba,pth),
+                      pth->error_message,
+                      pth->error_message,
+                      thermodynamics_free_after_error(pth,ptw,pvecback,pth->has_exotic_injection));
   }
 
   /** - free workspace and local variables */
@@ -505,6 +675,7 @@ int thermodynamics_free_input(
 
   return _SUCCESS_;
 }
+
 /**
  * Infer the primordial helium mass fraction from standard BBN
  * calculations, as a function of the baryon density and expansion
@@ -555,14 +726,15 @@ int thermodynamics_helium_from_bbn(
   /** - We randomly choose 0.1 MeV to be the temperature of BBN */
   z_bbn = 0.1*1e6/(_eV_over_Kelvin_*pba->T_cmb)-1.0;
 
-  class_call(background_at_z(pba,
-                             z_bbn,
-                             long_info,
-                             inter_normal,
-                             &last_index,
-                             pvecback),
-             pba->error_message,
-             pth->error_message);
+  class_call_except(background_at_z(pba,
+                                    z_bbn,
+                                    long_info,
+                                    inter_normal,
+                                    &last_index,
+                                    pvecback),
+                    pba->error_message,
+                    pth->error_message,
+                    free(pvecback));
 
   Neff_bbn = (pvecback[pba->index_bg_Omega_r]
               *pvecback[pba->index_bg_rho_crit]
@@ -642,76 +814,84 @@ int thermodynamics_helium_from_bbn(
   fclose(fA);
 
   /** - spline in one dimension (along deltaN) */
-  class_call(array_spline_table_lines(deltaN,
-                                      num_deltaN,
-                                      YHe,
-                                      num_omegab,
-                                      ddYHe,
-                                      _SPLINE_NATURAL_,
-                                      pth->error_message),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(array_spline_table_lines(deltaN,
+                                             num_deltaN,
+                                             YHe,
+                                             num_omegab,
+                                             ddYHe,
+                                             _SPLINE_NATURAL_,
+                                             pth->error_message),
+                    pth->error_message,
+                    pth->error_message,
+                    free(omegab);free(deltaN);free(YHe);free(ddYHe);free(YHe_at_deltaN);free(ddYHe_at_deltaN);free(pvecback));
 
   omega_b=pba->Omega0_b*pba->h*pba->h;
 
-  class_test(omega_b < omegab[0],
-             pth->error_message,
-             "You have asked for an unrealistic small value omega_b = %e. The corresponding value of the primordial helium fraction cannot be found in the interpolation table. If you really want this value, you should fix YHe to a given value rather than to BBN",
-             omega_b);
+  class_test_except(omega_b < omegab[0],
+                    pth->error_message,
+                    free(omegab);free(deltaN);free(YHe);free(ddYHe);free(YHe_at_deltaN);free(ddYHe_at_deltaN);free(pvecback),
+                    "You have asked for an unrealistic small value omega_b = %e. The corresponding value of the primordial helium fraction cannot be found in the interpolation table. If you really want this value, you should fix YHe to a given value rather than to BBN",
+                    omega_b);
 
-  class_test(omega_b > omegab[num_omegab-1],
-             pth->error_message,
-             "You have asked for an unrealistic high value omega_b = %e. The corresponding value of the primordial helium fraction cannot be found in the interpolation table. If you really want this value, you should fix YHe to a given value rather than to BBN",
-             omega_b);
+  class_test_except(omega_b > omegab[num_omegab-1],
+                    pth->error_message,
+                    free(omegab);free(deltaN);free(YHe);free(ddYHe);free(YHe_at_deltaN);free(ddYHe_at_deltaN);free(pvecback),
+                    "You have asked for an unrealistic high value omega_b = %e. The corresponding value of the primordial helium fraction cannot be found in the interpolation table. If you really want this value, you should fix YHe to a given value rather than to BBN",
+                    omega_b);
 
-  class_test(DeltaNeff < deltaN[0],
-             pth->error_message,
-             "You have asked for an unrealistic small value of Delta N_eff = %e. The corresponding value of the primordial helium fraction cannot be found in the interpolation table. If you really want this value, you should fix YHe to a given value rather than to BBN",
-             DeltaNeff);
+  class_test_except(DeltaNeff < deltaN[0],
+                    pth->error_message,
+                    free(omegab);free(deltaN);free(YHe);free(ddYHe);free(YHe_at_deltaN);free(ddYHe_at_deltaN);free(pvecback),
+                    "You have asked for an unrealistic small value of Delta N_eff = %e. The corresponding value of the primordial helium fraction cannot be found in the interpolation table. If you really want this value, you should fix YHe to a given value rather than to BBN",
+                    DeltaNeff);
 
-  class_test(DeltaNeff > deltaN[num_deltaN-1],
-             pth->error_message,
-             "You have asked for an unrealistic high value of Delta N_eff = %e. The corresponding value of the primordial helium fraction cannot be found in the interpolation table. If you really want this value, you should fix YHe to a given value rather than to BBN",
-             DeltaNeff);
+  class_test_except(DeltaNeff > deltaN[num_deltaN-1],
+                    pth->error_message,
+                    free(omegab);free(deltaN);free(YHe);free(ddYHe);free(YHe_at_deltaN);free(ddYHe_at_deltaN);free(pvecback),
+                    "You have asked for an unrealistic high value of Delta N_eff = %e. The corresponding value of the primordial helium fraction cannot be found in the interpolation table. If you really want this value, you should fix YHe to a given value rather than to BBN",
+                    DeltaNeff);
 
   /** - interpolate in one dimension (along deltaN) */
-  class_call(array_interpolate_spline(deltaN,
-                                      num_deltaN,
-                                      YHe,
-                                      ddYHe,
-                                      num_omegab,
-                                      DeltaNeff,
-                                      &last_index,
-                                      YHe_at_deltaN,
-                                      num_omegab,
-                                      pth->error_message),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(array_interpolate_spline(deltaN,
+                                             num_deltaN,
+                                             YHe,
+                                             ddYHe,
+                                             num_omegab,
+                                             DeltaNeff,
+                                             &last_index,
+                                             YHe_at_deltaN,
+                                             num_omegab,
+                                             pth->error_message),
+                    pth->error_message,
+                    pth->error_message,
+                    free(omegab);free(deltaN);free(YHe);free(ddYHe);free(YHe_at_deltaN);free(ddYHe_at_deltaN);free(pvecback));
 
   /** - spline in remaining dimension (along omegab) */
-  class_call(array_spline_table_lines(omegab,
-                                      num_omegab,
-                                      YHe_at_deltaN,
-                                      1,
-                                      ddYHe_at_deltaN,
-                                      _SPLINE_NATURAL_,
-                                      pth->error_message),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(array_spline_table_lines(omegab,
+                                             num_omegab,
+                                             YHe_at_deltaN,
+                                             1,
+                                             ddYHe_at_deltaN,
+                                             _SPLINE_NATURAL_,
+                                             pth->error_message),
+                    pth->error_message,
+                    pth->error_message,
+                    free(omegab);free(deltaN);free(YHe);free(ddYHe);free(YHe_at_deltaN);free(ddYHe_at_deltaN);free(pvecback));
 
   /** - interpolate in remaining dimension (along omegab) */
-  class_call(array_interpolate_spline(omegab,
-                                      num_omegab,
-                                      YHe_at_deltaN,
-                                      ddYHe_at_deltaN,
-                                      1,
-                                      omega_b,
-                                      &last_index,
-                                      &(pth->YHe),
-                                      1,
-                                      pth->error_message),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(array_interpolate_spline(omegab,
+                                             num_omegab,
+                                             YHe_at_deltaN,
+                                             ddYHe_at_deltaN,
+                                             1,
+                                             omega_b,
+                                             &last_index,
+                                             &(pth->YHe),
+                                             1,
+                                             pth->error_message),
+                    pth->error_message,
+                    pth->error_message,
+                    free(omegab);free(deltaN);free(YHe);free(ddYHe);free(YHe_at_deltaN);free(ddYHe_at_deltaN);free(pvecback));
 
   /** - Take into account impact of varying alpha on helium fraction */
   if (pth->has_varconst == _TRUE_) {
@@ -831,6 +1011,9 @@ int thermodynamics_workspace_init(
               sizeof(struct thermo_diffeq_workspace),
               pth->error_message);
 
+  /* The thermo vector is allocated by thermodynamics_vector_init() */
+  ptw->ptdw->ptv = NULL;
+
   // Initialize ionisation fraction.
   ptw->ptdw->x_reio = 1.+2.*ptw->fHe;
   ptw->ptdw->x_noreio = 1.+2.*ptw->fHe;
@@ -875,9 +1058,10 @@ int thermodynamics_workspace_init(
   /** - Rescale these redshifts in case of varying fundamental constants */
   if (pth->has_varconst == _TRUE_) {
     for (index_ap=0;index_ap<ptw->ptdw->ap_size;++index_ap){
-      class_call(background_varconst_of_z(pba,ptw->ptdw->ap_z_limits[index_ap], &alpha, &me),
-                 pba->error_message,
-                 pth->error_message);
+      class_call_except(background_varconst_of_z(pba,ptw->ptdw->ap_z_limits[index_ap], &alpha, &me),
+                        pba->error_message,
+                        pth->error_message,
+                        free(ptw->ptdw->ap_z_limits);free(ptw->ptdw));
       ptw->ptdw->ap_z_limits[index_ap]*=me*alpha*alpha;
     }
   }
@@ -905,9 +1089,10 @@ int thermodynamics_workspace_init(
                 pth->error_message);
 
     ptw->ptdw->phyrec->thermohyrec_verbose = pth->hyrec_verbose;
-    class_call(thermodynamics_hyrec_init(ppr,pba,pth,ptw->SIunit_nH0,pba->T_cmb,ptw->fHe, ptw->ptdw->ap_z_limits[ptw->ptdw->index_ap_brec],ptw->ptdw->phyrec),
-               ptw->ptdw->phyrec->error_message,
-               pth->error_message);
+    class_call_except(thermodynamics_hyrec_init(ppr,pba,pth,ptw->SIunit_nH0,pba->T_cmb,ptw->fHe, ptw->ptdw->ap_z_limits[ptw->ptdw->index_ap_brec],ptw->ptdw->phyrec),
+                      ptw->ptdw->phyrec->error_message,
+                      pth->error_message,
+                      free(ptw->ptdw->ap_z_limits);free(ptw->ptdw->ap_z_limits_delta);free(ptw->ptdw->phyrec);free(ptw->ptdw));
     break;
 
   case recfast:
@@ -915,9 +1100,10 @@ int thermodynamics_workspace_init(
                 sizeof(struct thermorecfast),
                 pth->error_message);
 
-    class_call(recfast_init(ppr,pba,pth,ptw->ptdw->precfast,pth->recfast_photoion_mode,ptw->fHe),
-               ptw->ptdw->precfast->error_message,
-               pth->error_message);
+    class_call_except(recfast_init(ppr,pba,pth,ptw->ptdw->precfast,pth->recfast_photoion_mode,ptw->fHe),
+                      ptw->ptdw->precfast->error_message,
+                      pth->error_message,
+                      free(ptw->ptdw->ap_z_limits);free(ptw->ptdw->ap_z_limits_delta);free(ptw->ptdw->precfast);free(ptw->ptdw));
 
     break;
   }
@@ -926,6 +1112,9 @@ int thermodynamics_workspace_init(
   class_alloc(ptw->ptrp,
               sizeof(struct thermo_reionization_parameters),
               pth->error_message);
+
+  /* Allocated by thermodynamics_set_parameters_reionization(); thermodynamics_workspace_free() may run before */
+  ptw->ptrp->reionization_parameters = NULL;
 
   return _SUCCESS_;
 
@@ -955,6 +1144,8 @@ int thermodynamics_indices(
   int index_th;
   /* a running index for the vector of reionization parameters */
   int index_re;
+  /* a string used to test the function thermodynamics_output_titles() and count the number of entries */
+  char thermodynamics_titles[_MAXTITLESTRINGLENGTH_]={0};
 
   /** - initialization of all indices and flags in thermodynamics structure */
   index_th = 0;
@@ -1088,6 +1279,12 @@ int thermodynamics_indices(
   }
   ptrp->re_size = index_re;
 
+  /* -> count quantities returned by the function thermodynamics_output_data() */
+  class_call(thermodynamics_output_titles(pba,pth,thermodynamics_titles),
+             pth->error_message,
+             pth->error_message);
+  pth->number_of_titles = get_number_of_titles(thermodynamics_titles);
+
   return _SUCCESS_;
 
 }
@@ -1154,6 +1351,9 @@ int thermodynamics_lists(
 
   /** - store initial value of conformal time in the structure */
   pth->tau_ini = pth->tau_table[pth->tt_size-1];
+
+  /* Store the size of the vector returned by thermodynamics_output_data() */
+  pth->data_size = pth->number_of_titles * pth->tt_size;
 
   return _SUCCESS_;
 }
@@ -1555,17 +1755,15 @@ int thermodynamics_solve(
   /* index running over such time intervals */
   int index_interval;
   /* edge of intervals where approximation scheme is uniform: z_ini, z_switch_1, ..., z_end */
-  double * interval_limit;
+  double * interval_limit = NULL;
   /* other z sampling variables */
   int i;
-  double * mz_output;
+  double * mz_output = NULL;
 
   /* contains all fixed parameters which should be passed to thermodynamics_derivs */
   struct thermodynamics_parameters_and_workspace tpaw;
 
-  /* function pointer to ODE evolver and names of possible evolvers. */
-  extern int evolver_rk(EVOLVER_PROTOTYPE);
-  extern int evolver_ndf15(EVOLVER_PROTOTYPE);
+  /* function pointer to ODE evolver */
   int (*generic_evolver)(EVOLVER_PROTOTYPE) = evolver_ndf15;
 
   /** - choose evolver */
@@ -1575,6 +1773,9 @@ int thermodynamics_solve(
     break;
   case ndf15:
     generic_evolver = evolver_ndf15;
+    break;
+  case rkdp45:
+    generic_evolver = evolver_rkdp45;
     break;
   }
 
@@ -1625,24 +1826,26 @@ int thermodynamics_solve(
         RECFAST and HYREC, the vector consists of Tmat, x_H,
         x_He, + others for exotic models */
 
-    class_call(thermodynamics_vector_init(ppr,
-                                          pba,
-                                          pth,
-                                          interval_limit[index_interval],
-                                          ptw),
-               pth->error_message,
-               pth->error_message);
+    class_call_except(thermodynamics_vector_init(ppr,
+                                                 pba,
+                                                 pth,
+                                                 interval_limit[index_interval],
+                                                 ptw),
+                      pth->error_message,
+                      pth->error_message,
+                      thermodynamics_solve_free(pth,interval_limit,mz_output,ptw));
 
     /* find the value of last_index_back at z = - interval_limit[index_interval], in order to speed up
        subsequent interpolations in thermodynamics_derivs */
-    class_call(background_at_z(pba,
-                               -interval_limit[index_interval],
-                               normal_info,
-                               inter_normal,
-                               &(ptw->last_index_back),
-                               pvecback),
-               pba->error_message,
-               pth->error_message);
+    class_call_except(background_at_z(pba,
+                                      -interval_limit[index_interval],
+                                      normal_info,
+                                      inter_normal,
+                                      &(ptw->last_index_back),
+                                      pvecback),
+                      pba->error_message,
+                      pth->error_message,
+                      thermodynamics_solve_free(pth,interval_limit,mz_output,ptw));
 
     /** - --> (c1) If we have the optical depth tau_reio as input the
         last evolver step (reionization approximation) is done
@@ -1655,36 +1858,38 @@ int thermodynamics_solve(
         module */
     if ((pth->reio_z_or_tau == reio_tau) && (index_interval == ptw->ptdw->index_ap_reio)) {
 
-      class_call(thermodynamics_reionization_evolve_with_tau(&tpaw,
-                                                             interval_limit[index_interval],
-                                                             interval_limit[index_interval+1],
-                                                             mz_output,
-                                                             pth->tt_size),
-                 pth->error_message,
-                 pth->error_message);
+      class_call_except(thermodynamics_reionization_evolve_with_tau(&tpaw,
+                                                                    interval_limit[index_interval],
+                                                                    interval_limit[index_interval+1],
+                                                                    mz_output,
+                                                                    pth->tt_size),
+                        pth->error_message,
+                        pth->error_message,
+                        thermodynamics_solve_free(pth,interval_limit,mz_output,ptw));
     }
 
     /** --> (c2) otherwise, just integrate quantities over the current interval. */
     else{
 
-      class_call(generic_evolver(thermodynamics_derivs,
-                                 interval_limit[index_interval],
-                                 interval_limit[index_interval+1],
-                                 ptw->ptdw->ptv->y,
-                                 ptw->ptdw->ptv->used_in_output,
-                                 ptw->ptdw->ptv->ti_size,
-                                 &tpaw,
-                                 ppr->tol_thermo_integration,
-                                 ppr->smallest_allowed_variation,
-                                 thermodynamics_timescale,  // timescale
-                                 ppr->thermo_integration_stepsize, // stepsize = this number * timescale
-                                 mz_output, // values of z for output
-                                 pth->tt_size, // size of previous array
-                                 thermodynamics_sources, // function for output
-                                 NULL, // print variables
-                                 pth->error_message),
-                 pth->error_message,
-                 pth->error_message);
+      class_call_except(generic_evolver(thermodynamics_derivs,
+                                        interval_limit[index_interval],
+                                        interval_limit[index_interval+1],
+                                        ptw->ptdw->ptv->y,
+                                        ptw->ptdw->ptv->used_in_output,
+                                        ptw->ptdw->ptv->ti_size,
+                                        &tpaw,
+                                        ppr->tol_thermo_integration,
+                                        ppr->smallest_allowed_variation,
+                                        thermodynamics_timescale,  // timescale
+                                        ppr->thermo_integration_stepsize, // stepsize = this number * timescale
+                                        mz_output, // values of z for output
+                                        pth->tt_size, // size of previous array
+                                        thermodynamics_sources, // function for output
+                                        NULL, // print variables
+                                        pth->error_message),
+                        pth->error_message,
+                        pth->error_message,
+                        thermodynamics_solve_free(pth,interval_limit,mz_output,ptw));
     }
 
   }
@@ -1692,12 +1897,13 @@ int thermodynamics_solve(
   /** - Compute reionization optical depth, if not supplied as input parameter */
   if (pth->reio_z_or_tau == reio_z) {
 
-    class_call(thermodynamics_reionization_get_tau(ppr,
-                                                   pba,
-                                                   pth,
-                                                   ptw),
-               pth->error_message,
-               pth->error_message);
+    class_call_except(thermodynamics_reionization_get_tau(ppr,
+                                                          pba,
+                                                          pth,
+                                                          ptw),
+                      pth->error_message,
+                      pth->error_message,
+                      thermodynamics_solve_free(pth,interval_limit,mz_output,ptw));
 
     pth->tau_reio=ptw->reionization_optical_depth;
 
@@ -1895,6 +2101,68 @@ int thermodynamics_workspace_free(
   free(ptw->ptrp);
 
   free(ptw);
+
+  return _SUCCESS_;
+}
+
+/**
+ * Free what thermodynamics_init() has allocated when it fails after setting up its workspace:
+ * pth->is_allocated is still false, so the caller does not call thermodynamics_free().
+ *
+ * @param pth            Input: pointer to thermodynamics structure
+ * @param ptw            Input: pointer to thermo workspace
+ * @param pvecback       Input: vector of background quantities (or NULL)
+ * @param free_injection Input: whether injection_init() has run
+ * @return the error status
+ */
+
+int thermodynamics_free_after_error(
+                                    struct thermodynamics * pth,
+                                    struct thermo_workspace * ptw,
+                                    double * pvecback,
+                                    int free_injection
+                                    ) {
+  if (free_injection == _TRUE_) {
+    class_call(injection_free(pth),
+               pth->error_message,
+               pth->error_message);
+  }
+  free(pth->z_table);
+  free(pth->tau_table);
+  free(pth->thermodynamics_table);
+  free(pth->d2thermodynamics_dz2_table);
+  free(pvecback);
+  class_call(thermodynamics_workspace_free(pth,ptw),
+             pth->error_message,
+             pth->error_message);
+
+  return _SUCCESS_;
+}
+
+/**
+* Free the local arrays of thermodynamics_solve() and the current thermo vector, on its error returns.
+ *
+ * @param pth            Input: pointer to thermodynamics structure
+ * @param interval_limit Input: limits of the approximation intervals (or NULL)
+ * @param mz_output      Input: output values of -z (or NULL)
+ * @param ptw            Input: pointer to thermo workspace
+ * @return the error status
+ */
+
+int thermodynamics_solve_free(
+                              struct thermodynamics * pth,
+                              double * interval_limit,
+                              double * mz_output,
+                              struct thermo_workspace * ptw
+                              ) {
+  free(interval_limit);
+  free(mz_output);
+  if (ptw->ptdw->ptv != NULL) {
+    class_call(thermodynamics_vector_free(ptw->ptdw->ptv),
+               pth->error_message,
+               pth->error_message);
+    ptw->ptdw->ptv = NULL;
+  }
 
   return _SUCCESS_;
 }
@@ -2192,9 +2460,7 @@ int thermodynamics_reionization_evolve_with_tau(
   struct thermodynamics * pth;
   struct thermo_workspace * ptw;
 
-  /* function pointer to ODE evolver and names of possible evolvers */
-  extern int evolver_rk(EVOLVER_PROTOTYPE);
-  extern int evolver_ndf15(EVOLVER_PROTOTYPE);
+  /* function pointer to ODE evolver */
   int (*generic_evolver)(EVOLVER_PROTOTYPE) = evolver_ndf15;
 
   /* pointers towards two thermo vector stuctures (see below) */
@@ -2217,6 +2483,9 @@ int thermodynamics_reionization_evolve_with_tau(
     break;
   case ndf15:
     generic_evolver = evolver_ndf15;
+    break;
+  case rkdp45:
+    generic_evolver = evolver_rkdp45;
     break;
   }
 
@@ -2261,9 +2530,10 @@ int thermodynamics_reionization_evolve_with_tau(
   /** - Evolve quantities through reionization assuming upper value of z_reio */
 
   z_sup = ppr->reionization_z_start_max-ppr->reionization_start_factor*pth->reionization_width;
-  class_test(z_sup < 0.,
-             pth->error_message,
-             "parameters are such that reionization cannot take place before today while starting after z_start_max; need to increase z_start_max");
+  class_test_except(z_sup < 0.,
+                    pth->error_message,
+                    thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs,
+                    "parameters are such that reionization cannot take place before today while starting after z_start_max; need to increase z_start_max");
 
   /* maximum possible reionization redshift */
   ptw->ptrp->reionization_parameters[ptw->ptrp->index_re_reio_redshift] = z_sup;
@@ -2285,38 +2555,41 @@ int thermodynamics_reionization_evolve_with_tau(
   last_index_back_mz_ini = ptpaw->ptw->last_index_back;
 
   /* Calculate a first ionization history at upper limit */
-  class_call(generic_evolver(thermodynamics_derivs,
-                             mz_ini,
-                             mz_end,
-                             ptv->y,
-                             ptv->used_in_output,
-                             ptv->ti_size,
-                             ptpaw,
-                             ppr->tol_thermo_integration,
-                             ppr->smallest_allowed_variation,
-                             thermodynamics_timescale,  // timescale
-                             ppr->thermo_integration_stepsize, // stepsize
-                             mz_output, // values of z for output
-                             mz_size, // size of previous array
-                             thermodynamics_sources, // function for output
-                             NULL, // print variables
-                             pth->error_message),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(generic_evolver(thermodynamics_derivs,
+                                    mz_ini,
+                                    mz_end,
+                                    ptv->y,
+                                    ptv->used_in_output,
+                                    ptv->ti_size,
+                                    ptpaw,
+                                    ppr->tol_thermo_integration,
+                                    ppr->smallest_allowed_variation,
+                                    thermodynamics_timescale,  // timescale
+                                    ppr->thermo_integration_stepsize, // stepsize
+                                    mz_output, // values of z for output
+                                    mz_size, // size of previous array
+                                    thermodynamics_sources, // function for output
+                                    NULL, // print variables
+                                    pth->error_message),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs);
 
   /* infer corresponding tau_reio */
-  class_call(thermodynamics_reionization_get_tau(ppr,
-                                                 pba,
-                                                 pth,
-                                                 ptw),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(thermodynamics_reionization_get_tau(ppr,
+                                                        pba,
+                                                        pth,
+                                                        ptw),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs);
 
   tau_sup=ptw->reionization_optical_depth;
 
-  class_test(tau_sup < pth->tau_reio,
-             pth->error_message,
-             "parameters are such that reionization cannot start after z_start_max");
+  class_test_except(tau_sup < pth->tau_reio,
+                    pth->error_message,
+                    thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs,
+                    "parameters are such that reionization cannot start after z_start_max");
 
   /** - Restore initial conditions */
   ptv->y[ptv->index_ti_D_Tmat] = ptvs->y[ptvs->index_ti_D_Tmat];
@@ -2351,38 +2624,41 @@ int thermodynamics_reionization_evolve_with_tau(
   ptpaw->ptw->last_index_back = last_index_back_mz_ini;
 
   /* Calculate a second ionization history at lower limit */
-  class_call(generic_evolver(thermodynamics_derivs,
-                             mz_ini,
-                             mz_end,
-                             ptv->y,
-                             ptv->used_in_output,
-                             ptv->ti_size,
-                             ptpaw,
-                             ppr->tol_thermo_integration,
-                             ppr->smallest_allowed_variation,
-                             thermodynamics_timescale,  // timescale
-                             ppr->thermo_integration_stepsize, // stepsize
-                             mz_output, // values of z for output
-                             mz_size, // size of previous array
-                             thermodynamics_sources, // function for output
-                             NULL, // print variables
-                             pth->error_message),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(generic_evolver(thermodynamics_derivs,
+                                    mz_ini,
+                                    mz_end,
+                                    ptv->y,
+                                    ptv->used_in_output,
+                                    ptv->ti_size,
+                                    ptpaw,
+                                    ppr->tol_thermo_integration,
+                                    ppr->smallest_allowed_variation,
+                                    thermodynamics_timescale,  // timescale
+                                    ppr->thermo_integration_stepsize, // stepsize
+                                    mz_output, // values of z for output
+                                    mz_size, // size of previous array
+                                    thermodynamics_sources, // function for output
+                                    NULL, // print variables
+                                    pth->error_message),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs);
 
   /* infer corresponding tau_reio */
-  class_call(thermodynamics_reionization_get_tau(ppr,
-                                                 pba,
-                                                 pth,
-                                                 ptw),
-             pth->error_message,
-             pth->error_message);
+  class_call_except(thermodynamics_reionization_get_tau(ppr,
+                                                        pba,
+                                                        pth,
+                                                        ptw),
+                    pth->error_message,
+                    pth->error_message,
+                    thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs);
 
   tau_inf=ptw->reionization_optical_depth;
 
-  class_test(tau_inf > pth->tau_reio,
-             pth->error_message,
-             "CLASS cannot reach the low value of tau_reio that was selected, even when setting z_reio as low as 0.\nThis means that some additional physical component is requiring some minimal tau_reio_min = %.10e.\nThis is usually caused by strong energy injections or other modifications of the x_e(z) behaviour.",tau_inf);
+  class_test_except(tau_inf > pth->tau_reio,
+                    pth->error_message,
+                    thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs,
+                    "CLASS cannot reach the low value of tau_reio that was selected, even when setting z_reio as low as 0.\nThis means that some additional physical component is requiring some minimal tau_reio_min = %.10e.\nThis is usually caused by strong energy injections or other modifications of the x_e(z) behaviour.",tau_inf);
 
   /** - Restore initial conditions */
   ptv->y[ptv->index_ti_D_Tmat] = ptvs->y[ptvs->index_ti_D_Tmat];
@@ -2417,40 +2693,43 @@ int thermodynamics_reionization_evolve_with_tau(
       break;
     }
 
-    class_test(ptw->ptrp->reionization_parameters[ptw->ptrp->index_re_reio_start] > ppr->reionization_z_start_max,
-               pth->error_message,
-               "starting redshift for reionization > reionization_z_start_max = %e",ppr->reionization_z_start_max);
+    class_test_except(ptw->ptrp->reionization_parameters[ptw->ptrp->index_re_reio_start] > ppr->reionization_z_start_max,
+                      pth->error_message,
+                      thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs,
+                      "starting redshift for reionization > reionization_z_start_max = %e",ppr->reionization_z_start_max);
 
     /* reset ptaw->ptw->last_index_back to match the redshift z = -mz_inbi */
     ptpaw->ptw->last_index_back = last_index_back_mz_ini;
 
     /* Compute a new ionization history */
-    class_call(generic_evolver(thermodynamics_derivs,
-                               mz_ini,
-                               mz_end,
-                               ptv->y,
-                               ptv->used_in_output,
-                               ptv->ti_size,
-                               ptpaw,
-                               ppr->tol_thermo_integration,
-                               ppr->smallest_allowed_variation,
-                               thermodynamics_timescale,  // timescale
-                               ppr->thermo_integration_stepsize, // stepsize
-                               mz_output, // values of z for output
-                               mz_size, // size of previous array
-                               thermodynamics_sources, // function for output
-                               NULL, // print variables
-                               pth->error_message),
-               pth->error_message,
-               pth->error_message);
+    class_call_except(generic_evolver(thermodynamics_derivs,
+                                      mz_ini,
+                                      mz_end,
+                                      ptv->y,
+                                      ptv->used_in_output,
+                                      ptv->ti_size,
+                                      ptpaw,
+                                      ppr->tol_thermo_integration,
+                                      ppr->smallest_allowed_variation,
+                                      thermodynamics_timescale,  // timescale
+                                      ppr->thermo_integration_stepsize, // stepsize
+                                      mz_output, // values of z for output
+                                      mz_size, // size of previous array
+                                      thermodynamics_sources, // function for output
+                                      NULL, // print variables
+                                      pth->error_message),
+                      pth->error_message,
+                      pth->error_message,
+                      thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs);
 
     /* infer corresponding tau_reio */
-    class_call(thermodynamics_reionization_get_tau(ppr,
-                                                   pba,
-                                                   pth,
-                                                   ptw),
-               pth->error_message,
-               pth->error_message);
+    class_call_except(thermodynamics_reionization_get_tau(ppr,
+                                                          pba,
+                                                          pth,
+                                                          ptw),
+                      pth->error_message,
+                      pth->error_message,
+                      thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs);
 
     tau_mid=ptw->reionization_optical_depth;
 
@@ -2473,9 +2752,10 @@ int thermodynamics_reionization_evolve_with_tau(
 
     /* counter to avoid infinite loop */
     counter++;
-    class_test(counter > _MAX_IT_,
-               pth->error_message,
-               "while searching for reionization_optical_depth, maximum number of iterations exceeded");
+    class_test_except(counter > _MAX_IT_,
+                      pth->error_message,
+                      thermodynamics_vector_free(ptv);ptw->ptdw->ptv = ptvs,
+                      "while searching for reionization_optical_depth, maximum number of iterations exceeded");
   }
 
   /** - Store the ionization redshift in the thermodynamics structure */
@@ -3807,7 +4087,14 @@ int thermodynamics_calculate_recombination_quantities(
   pth->ds_rec=pth->rs_rec/(1.+pth->z_rec);
   pth->da_rec=pvecback[pba->index_bg_ang_distance];
   pth->ra_rec=pth->da_rec*(1.+pth->z_rec);
-  pth->angular_rescaling=pth->ra_rec/(pba->conformal_age-pth->tau_rec);
+  /* Use the exact flat-space ratio so roundoff cannot change the integer
+     multipole steps in the transfer module. */
+  if (pba->sgnK == 0) {
+    pth->angular_rescaling = 1.;
+  }
+  else {
+    pth->angular_rescaling = pth->ra_rec/(pba->conformal_age-pth->tau_rec);
+  }
 
   /** - find damping scale at recombination (using linear interpolation) */
   if (pth->compute_damping_scale == _TRUE_) {
@@ -4352,146 +4639,6 @@ int thermodynamics_reionization_function(
   }
   return _SUCCESS_;
 }
-
-/**
- * Function for formatting the titles to be output
- *
- * @param pba        Input: pointer to background structure
- * @param pth        Input: pointer to the thermodynamics structure
- * @param titles     Input: titles string containing all titles
- * @return the error status
- */
-
-int thermodynamics_output_titles(
-                                 struct background * pba,
-                                 struct thermodynamics *pth,
-                                 char titles[_MAXTITLESTRINGLENGTH_]
-                                 ) {
-
-  class_store_columntitle(titles,"scale factor a",_TRUE_); //NS TODO :: Added a, tell Julien
-  class_store_columntitle(titles,"z",_TRUE_);
-  class_store_columntitle(titles,"conf. time [Mpc]",_TRUE_);
-  class_store_columntitle(titles,"x_e",_TRUE_);
-  class_store_columntitle(titles,"kappa' [Mpc^-1]",_TRUE_);
-  //class_store_columntitle(titles,"kappa''",_TRUE_);
-  //class_store_columntitle(titles,"kappa'''",_TRUE_);
-  class_store_columntitle(titles,"exp(-kappa)",_TRUE_);
-  class_store_columntitle(titles,"g [Mpc^-1]",_TRUE_);
-  //class_store_columntitle(titles,"g'",_TRUE_);
-  //class_store_columntitle(titles,"g''",_TRUE_);
-  class_store_columntitle(titles,"Tb [K]",_TRUE_);
-  class_store_columntitle(titles,"dTb [K]",_TRUE_);
-  class_store_columntitle(titles,"w_b",_TRUE_);
-  class_store_columntitle(titles,"c_b^2",_TRUE_);
-  if (pba->has_idm == _TRUE_) {
-    class_store_columntitle(titles,"T_idm [K]",_TRUE_);
-    class_store_columntitle(titles,"c_idm^2",_TRUE_);
-    if (pth->has_idm_g == _TRUE_) {
-      class_store_columntitle(titles,"dmu_idm_g",_TRUE_);
-      class_store_columntitle(titles,"ddmu_idm_g",_TRUE_);
-    }
-    if (pth->has_idm_b==_TRUE_){
-      class_store_columntitle(titles,"R_idm_b",_TRUE_);
-    }
-    if (pth->has_idm_dr == _TRUE_){
-      class_store_columntitle(titles,"dmu_idm_dr",_TRUE_);
-      class_store_columntitle(titles,"tau_idm_dr",_TRUE_);
-      class_store_columntitle(titles,"tau_idr",_TRUE_);
-      class_store_columntitle(titles,"g_idm_dr [Mpc^-1]",_TRUE_);
-    }
-  }
-  if (pba->has_idr == _TRUE_) {
-    class_store_columntitle(titles, "T_idr [K]", _TRUE_);
-    class_store_columntitle(titles,"dmu_idr",_TRUE_);
-  }
-  class_store_columntitle(titles,"kappa_b",_TRUE_); // baryon optical depth
-  //class_store_columntitle(titles,"max. rate",_TRUE_);
-  class_store_columntitle(titles,"r_d",pth->compute_damping_scale);
-
-  return _SUCCESS_;
-}
-
-/**
- * Output the data for the output into files
- *
- * @param pba                 Input: pointer to background structure
- * @param pth                 Input: pointer to the thermodynamics structure
- * @param number_of_titles    Input: number of titles
- * @param data                Input: pointer to data file
- * @return the error status
- */
-
-int thermodynamics_output_data(
-                               struct background * pba,
-                               struct thermodynamics *pth,
-                               int number_of_titles,
-                               double *data
-                               ) {
-
-  int index_z, storeidx;
-  double *dataptr, *pvecthermo;
-  double z,tau;
-
-  // pth->number_of_thermodynamics_titles = get_number_of_titles(pth->thermodynamics_titles);
-  // pth->size_thermodynamics_data = pth->number_of_thermodynamics_titles*pth->tt_size;
-
-  /* Store quantities: */
-  for (index_z=0; index_z<pth->tt_size; index_z++) {
-    dataptr = data + index_z*number_of_titles;
-    pvecthermo = pth->thermodynamics_table+index_z*pth->th_size;
-    z = pth->z_table[index_z];
-    storeidx=0;
-
-    class_call(background_tau_of_z(pba, z, &tau),
-               pba->error_message,
-               pth->error_message);
-
-    class_store_double(dataptr,1./(1.+z),_TRUE_,storeidx);
-    class_store_double(dataptr,z,_TRUE_,storeidx);
-    class_store_double(dataptr,tau,_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_xe],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_dkappa],_TRUE_,storeidx);
-    //class_store_double(dataptr,pvecthermo[pth->index_th_ddkappa],_TRUE_,storeidx);
-    //class_store_double(dataptr,pvecthermo[pth->index_th_dddkappa],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_exp_m_kappa],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_g],_TRUE_,storeidx);
-    //class_store_double(dataptr,pvecthermo[pth->index_th_dg],_TRUE_,storeidx);
-    //class_store_double(dataptr,pvecthermo[pth->index_th_ddg],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_Tb],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_dTb],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_wb],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_cb2],_TRUE_,storeidx);
-    if (pba->has_idm == _TRUE_) {
-      class_store_double(dataptr,pvecthermo[pth->index_th_T_idm],_TRUE_,storeidx);
-      class_store_double(dataptr,pvecthermo[pth->index_th_c2_idm],_TRUE_,storeidx);
-      if (pth->has_idm_g == _TRUE_) {
-        class_store_double(dataptr,pvecthermo[pth->index_th_dmu_idm_g],_TRUE_,storeidx);
-        class_store_double(dataptr,pvecthermo[pth->index_th_ddmu_idm_g],_TRUE_,storeidx);
-      }
-      if (pth->has_idm_b == _TRUE_){
-        class_store_double(dataptr,pvecthermo[pth->index_th_R_idm_b],_TRUE_,storeidx);
-      }
-      if (pth->has_idm_dr == _TRUE_){
-        class_store_double(dataptr,pvecthermo[pth->index_th_dmu_idm_dr],_TRUE_,storeidx);
-        class_store_double(dataptr,pvecthermo[pth->index_th_tau_idm_dr],_TRUE_,storeidx);
-        class_store_double(dataptr,pvecthermo[pth->index_th_tau_idr],_TRUE_,storeidx);
-        class_store_double(dataptr,pvecthermo[pth->index_th_g_idm_dr],_TRUE_,storeidx);
-      }
-    }
-    if (pba->has_idr == _TRUE_) {
-      class_store_double(dataptr, pvecthermo[pth->index_th_T_idr],_TRUE_,storeidx);
-      class_store_double(dataptr,pvecthermo[pth->index_th_dmu_idr],_TRUE_,storeidx);
-    }
-    class_store_double(dataptr,pvecthermo[pth->index_th_kappa_b],_TRUE_,storeidx); // baryon optical depth
-    //class_store_double(dataptr,pvecthermo[pth->index_th_rate],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecthermo[pth->index_th_r_d],pth->compute_damping_scale,storeidx);
-
-  }
-
-  return _SUCCESS_;
-}
-
-
 
 /**
  * This routine computes the quantities connected to interacting dark

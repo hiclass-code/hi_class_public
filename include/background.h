@@ -9,6 +9,9 @@
 #include "arrays.h"
 #include "dei_rkck.h"
 #include "parser.h"
+#include "evolver_ndf15.h"
+#include "evolver_rkck.h"
+#include "evolver_rkdp45.h"
 
 /** list of possible parametrisations of the DE equation of state */
 
@@ -107,7 +110,8 @@ struct background
                                             (could be e.g. mixing angles) */
   double * M_ncdm;                       /**< vector of masses of non-cold relic: dimensionless ratios m_ncdm/T_ncdm */
   double * m_ncdm_in_eV;                 /**< list of ncdm masses in eV (inferred from M_ncdm and other parameters above) */
-  double * Omega0_ncdm, Omega0_ncdm_tot; /**< Omega0_ncdm for each species and for the total Omega0_ncdm */
+  double * Omega0_ncdm;       /**< Omega0_ncdm for each species */
+  double Omega0_ncdm_tot;     /**< and for the total Omega0_ncdm */
   double * T_ncdm,T_ncdm_default;        /**< list of 1st parameters in p-s-d of non-cold relics: relative temperature
                                             T_ncdm1/T_gamma; and its default value */
   double * ksi_ncdm, ksi_ncdm_default;   /**< list of 2nd parameters in p-s-d of non-cold relics: relative chemical potential
@@ -329,10 +333,12 @@ struct background
   int index_bg_A14_smg;
   int index_bg_A15_smg;
   int index_bg_A16_smg;
+  int index_bg_A0_prime_smg;
   int index_bg_A9_prime_smg;
   int index_bg_A10_prime_smg;
   int index_bg_A12_prime_smg;
   int index_bg_A13_prime_smg;
+  int index_bg_A16_prime_smg;
 
   int index_bg_B0_smg;
   int index_bg_B1_smg;
@@ -365,6 +371,7 @@ struct background
   int index_bg_C14_smg;
   int index_bg_C15_smg;
   int index_bg_C16_smg;
+  int index_bg_C0_prime_smg;
   int index_bg_C9_prime_smg;
   int index_bg_C10_prime_smg;
   int index_bg_C12_prime_smg;
@@ -375,21 +382,6 @@ struct background
   int index_bg_kinetic_D_over_phiphi_smg;
   int index_bg_kinetic_D_over_phiphi_prime_smg;
 
-  int index_bg_lambda_1_smg;
-  int index_bg_lambda_2_smg;
-  int index_bg_lambda_3_smg;
-  int index_bg_lambda_4_smg;
-  int index_bg_lambda_5_smg;
-  int index_bg_lambda_6_smg;
-  int index_bg_lambda_7_smg;
-  int index_bg_lambda_8_smg;
-  int index_bg_lambda_9_smg;
-  int index_bg_lambda_10_smg;
-  int index_bg_lambda_11_smg;
-  int index_bg_lambda_2_prime_smg;
-  int index_bg_lambda_8_prime_smg;
-  int index_bg_lambda_9_prime_smg;
-  int index_bg_lambda_11_prime_smg;
   int index_bg_cs2num_smg;
   int index_bg_cs2num_prime_smg;
 
@@ -400,8 +392,8 @@ struct background
   int index_bg_p_prime_smg; /**< derivative of the pressure of the scalar field */
   int index_bg_w_smg; /**< equation of state of the scalar field */
 
-  int index_bg_G_eff_smg; /**< G effective in the infinite k limit */
-  int index_bg_slip_eff_smg; /**< slip effective in the infinite k limit */
+  int index_bg_G_eff_smg; /**< Horndeski high-k Poisson coupling for Phi */
+  int index_bg_slip_eff_smg; /**< Horndeski high-k slip Phi/Psi */
 
   int index_bg_rho_ncdm1;     /**< density of first ncdm species (others contiguous) */
   int index_bg_p_ncdm1;       /**< pressure of first ncdm species (others contiguous) */
@@ -409,7 +401,7 @@ struct background
 
   int index_bg_rho_tot;       /**< Total density */
   int index_bg_p_tot;         /**< Total pressure */
-  int index_bg_p_tot_prime;   /**< Conf. time derivative of total pressure */
+  int index_bg_p_tot_prime;   /**< Conformal pressure derivative of CLASS species, excluding SMG */
 
   int index_bg_Omega_r;       /**< relativistic density fraction (\f$ \Omega_{\gamma} + \Omega_{\nu r} \f$) */
 
@@ -484,8 +476,8 @@ struct background
   int index_bi_logH;       /**< {B} Hubble rate factor */
   int index_bi_phi_smg;   /**< scalar field */
   int index_bi_phi_prime_smg;   /**< scalar field derivative wrt conformal time*/
-  int index_bi_delta_M2_smg; //*> integrate the Planck mass (only in certain parameterizations **/
-  int index_bi_rho_smg; //*> integrate the smg energy density (only in certain parameterizations) **/
+  int index_bi_delta_M2_smg; /**< integrate the Planck mass (only in certain parameterizations) */
+  int index_bi_rho_smg;      /**< integrate the smg energy density (only in certain parameterizations) */
 
   int index_bi_time;    /**< {C} proper (cosmological) time in Mpc */
   int index_bi_rs;      /**< {C} sound horizon */
@@ -503,6 +495,12 @@ struct background
       *
       * having one of these flag set to zero allows to skip the
       * corresponding contributions, instead of adding null contributions.
+      *
+      * WARNING: if you add a species whose perturbation equations can
+      * be stiff, add its flag to the list in
+      * input_select_perturbations_evolver() (input.c). Otherwise the
+      * perturbations will be integrated with the explicit evolver
+      * rkdp45 by default.
       */
 
 
@@ -549,6 +547,9 @@ struct background
 
   short shooting_failed;  /**< flag is set to true if shooting failed. */
   ErrorMsg shooting_error; /**< Error message from shooting failed. */
+
+  int number_of_titles; /**< how many entries are written in the title string in background_output_titles() */
+  int data_size; /**< size of the vector returned by background_output_data() */
 
   short background_verbose; /**< flag regulating the amount of information sent to standard output (none if set to zero) */
 
@@ -657,6 +658,16 @@ extern "C" {
                                double* me
                                );
 
+  // autowrapper: moved here to expose as external function
+  int background_output_titles(struct background * pba,
+                               char titles[_MAXTITLESTRINGLENGTH_]
+                               );
+
+  // autowrapper: moved here to expose as external function
+  int background_output_data(
+                             struct background *pba,
+                             double *data);
+
   int background_init(
                       struct precision *ppr,
                       struct background *pba
@@ -737,16 +748,6 @@ extern "C" {
                                struct precision *ppr,
                                struct background *pba
                                );
-
-
-  int background_output_titles(struct background * pba,
-                               char titles[_MAXTITLESTRINGLENGTH_]
-                               );
-
-  int background_output_data(
-                             struct background *pba,
-                             int number_of_titles,
-                             double *data);
 
   int background_derivs(
                         double loga,

@@ -49,37 +49,23 @@ int gravity_functions_Es_from_Gs_smg(
                                      ) {
 
   /* Define local variables */
-  double phi = pvecback_B[pba->index_bi_phi_smg];
   double phi_prime = pvecback_B[pba->index_bi_phi_prime_smg];
   double X = 0.5*pow(phi_prime/a,2);
   double rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
-  double p_tot = pvecback[pba->index_bg_p_tot_wo_smg];
 
   double G2=pgf->G2;
-  double G2_X=pgf->G2_X, G2_XX=pgf->G2_XX, G2_XXX=pgf->G2_XXX;
-  double G2_phi=pgf->G2_phi, G2_Xphi=pgf->G2_Xphi, G2_XXphi=pgf->G2_XXphi;
-  double G2_phiphi=pgf->G2_phiphi, G2_Xphiphi=pgf->G2_Xphiphi;
-  double G3_X=pgf->G3_X, G3_XX=pgf->G3_XX, G3_XXX=pgf->G3_XXX;
-  double G3_phi=pgf->G3_phi, G3_Xphi=pgf->G3_Xphi, G3_XXphi=pgf->G3_XXphi;
-  double G3_phiphi=pgf->G3_phiphi, G3_Xphiphi=pgf->G3_Xphiphi;
-  double G3_phiphiphi=pgf->G3_phiphiphi;
-  double G4=pgf->G4, DG4=pgf->DG4;
-  double G4_X=pgf->G4_X, G4_XX=pgf->G4_XX, G4_XXX=pgf->G4_XXX, G4_XXXX=pgf->G4_XXXX;
-  double G4_phi=pgf->G4_phi, G4_Xphi=pgf->G4_Xphi, G4_XXphi=pgf->G4_XXphi, G4_XXXphi=pgf->G4_XXXphi;
-  double G4_phiphi=pgf->G4_phiphi, G4_Xphiphi=pgf->G4_Xphiphi, G4_XXphiphi=pgf->G4_XXphiphi;
-  double G4_phiphiphi=pgf->G4_phiphiphi, G4_Xphiphiphi=pgf->G4_Xphiphiphi;
-  double G5_X=pgf->G5_X, G5_XX=pgf->G5_XX, G5_XXX=pgf->G5_XXX, G5_XXXX=pgf->G5_XXXX;
-  double G5_phi=pgf->G5_phi, G5_Xphi=pgf->G5_Xphi, G5_XXphi=pgf->G5_XXphi, G5_XXXphi=pgf->G5_XXXphi;
-  double G5_phiphi=pgf->G5_phiphi, G5_Xphiphi=pgf->G5_Xphiphi, G5_XXphiphi=pgf->G5_XXphiphi;
-  double G5_phiphiphi=pgf->G5_phiphiphi, G5_Xphiphiphi=pgf->G5_Xphiphiphi;
+  double G2_X=pgf->G2_X;
+  double G3_X=pgf->G3_X;
+  double G3_phi=pgf->G3_phi;
+  double DG4=pgf->DG4;
+  double G4_X=pgf->G4_X, G4_XX=pgf->G4_XX;
+  double G4_phi=pgf->G4_phi, G4_Xphi=pgf->G4_Xphi;
+  double G5_X=pgf->G5_X, G5_XX=pgf->G5_XX;
+  double G5_phi=pgf->G5_phi, G5_Xphi=pgf->G5_Xphi;
   double F4=pgf->F4;
-  double F4_X=pgf->F4_X, F4_XX=pgf->F4_XX, F4_XXX=pgf->F4_XXX;
-  double F4_phi=pgf->F4_phi, F4_Xphi=pgf->F4_Xphi, F4_XXphi=pgf->F4_XXphi;
-  double F4_phiphi=pgf->F4_phiphi, F4_Xphiphi=pgf->F4_Xphiphi;
+  double F4_X=pgf->F4_X;
   double F5=pgf->F5;
-  double F5_X=pgf->F5_X, F5_XX=pgf->F5_XX, F5_XXX=pgf->F5_XXX;
-  double F5_phi=pgf->F5_phi, F5_Xphi=pgf->F5_Xphi, F5_XXphi=pgf->F5_XXphi;
-  double F5_phiphi=pgf->F5_phiphi, F5_Xphiphi=pgf->F5_Xphiphi;
+  double F5_X=pgf->F5_X;
 
   pvecback[pba->index_bg_E0_smg] =
   1./3.*(
@@ -135,37 +121,29 @@ int gravity_functions_Ps_and_Rs_from_Gs_smg(
 
   /* Define local variables */
   double H = pvecback[pba->index_bg_H];
-  double phi = pvecback_B[pba->index_bi_phi_smg];
   double phi_prime = pvecback_B[pba->index_bi_phi_prime_smg];
   double X = 0.5*pow(phi_prime/a,2);
   double rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
   double p_tot = pvecback[pba->index_bg_p_tot_wo_smg];
 
-  double G2=pgf->G2;
-  double G2_X=pgf->G2_X, G2_XX=pgf->G2_XX, G2_XXX=pgf->G2_XXX;
-  double G2_phi=pgf->G2_phi, G2_Xphi=pgf->G2_Xphi, G2_XXphi=pgf->G2_XXphi;
-  double G2_phiphi=pgf->G2_phiphi, G2_Xphiphi=pgf->G2_Xphiphi;
-  double G3_X=pgf->G3_X, G3_XX=pgf->G3_XX, G3_XXX=pgf->G3_XXX;
-  double G3_phi=pgf->G3_phi, G3_Xphi=pgf->G3_Xphi, G3_XXphi=pgf->G3_XXphi;
-  double G3_phiphi=pgf->G3_phiphi, G3_Xphiphi=pgf->G3_Xphiphi;
-  double G3_phiphiphi=pgf->G3_phiphiphi;
-  double G4=pgf->G4, DG4=pgf->DG4;
-  double G4_X=pgf->G4_X, G4_XX=pgf->G4_XX, G4_XXX=pgf->G4_XXX, G4_XXXX=pgf->G4_XXXX;
-  double G4_phi=pgf->G4_phi, G4_Xphi=pgf->G4_Xphi, G4_XXphi=pgf->G4_XXphi, G4_XXXphi=pgf->G4_XXXphi;
-  double G4_phiphi=pgf->G4_phiphi, G4_Xphiphi=pgf->G4_Xphiphi, G4_XXphiphi=pgf->G4_XXphiphi;
-  double G4_phiphiphi=pgf->G4_phiphiphi, G4_Xphiphiphi=pgf->G4_Xphiphiphi;
-  double G5_X=pgf->G5_X, G5_XX=pgf->G5_XX, G5_XXX=pgf->G5_XXX, G5_XXXX=pgf->G5_XXXX;
-  double G5_phi=pgf->G5_phi, G5_Xphi=pgf->G5_Xphi, G5_XXphi=pgf->G5_XXphi, G5_XXXphi=pgf->G5_XXXphi;
-  double G5_phiphi=pgf->G5_phiphi, G5_Xphiphi=pgf->G5_Xphiphi, G5_XXphiphi=pgf->G5_XXphiphi;
-  double G5_phiphiphi=pgf->G5_phiphiphi, G5_Xphiphiphi=pgf->G5_Xphiphiphi;
+  double G2_X=pgf->G2_X, G2_XX=pgf->G2_XX;
+  double G2_phi=pgf->G2_phi, G2_Xphi=pgf->G2_Xphi;
+  double G3_X=pgf->G3_X, G3_XX=pgf->G3_XX;
+  double G3_phi=pgf->G3_phi, G3_Xphi=pgf->G3_Xphi;
+  double G3_phiphi=pgf->G3_phiphi;
+  double DG4=pgf->DG4;
+  double G4_X=pgf->G4_X, G4_XX=pgf->G4_XX, G4_XXX=pgf->G4_XXX;
+  double G4_phi=pgf->G4_phi, G4_Xphi=pgf->G4_Xphi, G4_XXphi=pgf->G4_XXphi;
+  double G4_phiphi=pgf->G4_phiphi, G4_Xphiphi=pgf->G4_Xphiphi;
+  double G5_X=pgf->G5_X, G5_XX=pgf->G5_XX, G5_XXX=pgf->G5_XXX;
+  double G5_phi=pgf->G5_phi, G5_Xphi=pgf->G5_Xphi, G5_XXphi=pgf->G5_XXphi;
+  double G5_phiphi=pgf->G5_phiphi, G5_Xphiphi=pgf->G5_Xphiphi;
   double F4=pgf->F4;
-  double F4_X=pgf->F4_X, F4_XX=pgf->F4_XX, F4_XXX=pgf->F4_XXX;
-  double F4_phi=pgf->F4_phi, F4_Xphi=pgf->F4_Xphi, F4_XXphi=pgf->F4_XXphi;
-  double F4_phiphi=pgf->F4_phiphi, F4_Xphiphi=pgf->F4_Xphiphi;
+  double F4_X=pgf->F4_X, F4_XX=pgf->F4_XX;
+  double F4_phi=pgf->F4_phi, F4_Xphi=pgf->F4_Xphi;
   double F5=pgf->F5;
-  double F5_X=pgf->F5_X, F5_XX=pgf->F5_XX, F5_XXX=pgf->F5_XXX;
-  double F5_phi=pgf->F5_phi, F5_Xphi=pgf->F5_Xphi, F5_XXphi=pgf->F5_XXphi;
-  double F5_phiphi=pgf->F5_phiphi, F5_Xphiphi=pgf->F5_Xphiphi;
+  double F5_X=pgf->F5_X, F5_XX=pgf->F5_XX;
+  double F5_phi=pgf->F5_phi, F5_Xphi=pgf->F5_Xphi;
 
   pvecback[pba->index_bg_P0_smg] =
   - 2./3.*(
@@ -284,35 +262,27 @@ int gravity_functions_building_blocks_from_Gs_smg(
 
   /* Define local variables */
   double H = pvecback[pba->index_bg_H];
-  double phi = pvecback_B[pba->index_bi_phi_smg];
   double phi_prime = pvecback_B[pba->index_bi_phi_prime_smg];
   double X = 0.5*pow(phi_prime/a,2);
 
   double G2=pgf->G2;
-  double G2_X=pgf->G2_X, G2_XX=pgf->G2_XX, G2_XXX=pgf->G2_XXX;
-  double G2_phi=pgf->G2_phi, G2_Xphi=pgf->G2_Xphi, G2_XXphi=pgf->G2_XXphi;
-  double G2_phiphi=pgf->G2_phiphi, G2_Xphiphi=pgf->G2_Xphiphi;
-  double G3_X=pgf->G3_X, G3_XX=pgf->G3_XX, G3_XXX=pgf->G3_XXX;
-  double G3_phi=pgf->G3_phi, G3_Xphi=pgf->G3_Xphi, G3_XXphi=pgf->G3_XXphi;
-  double G3_phiphi=pgf->G3_phiphi, G3_Xphiphi=pgf->G3_Xphiphi;
-  double G3_phiphiphi=pgf->G3_phiphiphi;
-  double G4=pgf->G4, DG4=pgf->DG4;
-  double G4_X=pgf->G4_X, G4_XX=pgf->G4_XX, G4_XXX=pgf->G4_XXX, G4_XXXX=pgf->G4_XXXX;
-  double G4_phi=pgf->G4_phi, G4_Xphi=pgf->G4_Xphi, G4_XXphi=pgf->G4_XXphi, G4_XXXphi=pgf->G4_XXXphi;
-  double G4_phiphi=pgf->G4_phiphi, G4_Xphiphi=pgf->G4_Xphiphi, G4_XXphiphi=pgf->G4_XXphiphi;
-  double G4_phiphiphi=pgf->G4_phiphiphi, G4_Xphiphiphi=pgf->G4_Xphiphiphi;
-  double G5_X=pgf->G5_X, G5_XX=pgf->G5_XX, G5_XXX=pgf->G5_XXX, G5_XXXX=pgf->G5_XXXX;
-  double G5_phi=pgf->G5_phi, G5_Xphi=pgf->G5_Xphi, G5_XXphi=pgf->G5_XXphi, G5_XXXphi=pgf->G5_XXXphi;
-  double G5_phiphi=pgf->G5_phiphi, G5_Xphiphi=pgf->G5_Xphiphi, G5_XXphiphi=pgf->G5_XXphiphi;
-  double G5_phiphiphi=pgf->G5_phiphiphi, G5_Xphiphiphi=pgf->G5_Xphiphiphi;
+  double G2_X=pgf->G2_X, G2_XX=pgf->G2_XX;
+  double G2_phi=pgf->G2_phi;
+  double G3_X=pgf->G3_X, G3_XX=pgf->G3_XX;
+  double G3_phi=pgf->G3_phi, G3_Xphi=pgf->G3_Xphi;
+  double DG4=pgf->DG4;
+  double G4_X=pgf->G4_X, G4_XX=pgf->G4_XX, G4_XXX=pgf->G4_XXX;
+  double G4_phi=pgf->G4_phi, G4_Xphi=pgf->G4_Xphi, G4_XXphi=pgf->G4_XXphi;
+  double G4_phiphi=pgf->G4_phiphi;
+  double G5_X=pgf->G5_X, G5_XX=pgf->G5_XX, G5_XXX=pgf->G5_XXX;
+  double G5_phi=pgf->G5_phi, G5_Xphi=pgf->G5_Xphi, G5_XXphi=pgf->G5_XXphi;
+  double G5_phiphi=pgf->G5_phiphi;
   double F4=pgf->F4;
-  double F4_X=pgf->F4_X, F4_XX=pgf->F4_XX, F4_XXX=pgf->F4_XXX;
-  double F4_phi=pgf->F4_phi, F4_Xphi=pgf->F4_Xphi, F4_XXphi=pgf->F4_XXphi;
-  double F4_phiphi=pgf->F4_phiphi, F4_Xphiphi=pgf->F4_Xphiphi;
+  double F4_X=pgf->F4_X, F4_XX=pgf->F4_XX;
+  double F4_phi=pgf->F4_phi;
   double F5=pgf->F5;
-  double F5_X=pgf->F5_X, F5_XX=pgf->F5_XX, F5_XXX=pgf->F5_XXX;
-  double F5_phi=pgf->F5_phi, F5_Xphi=pgf->F5_Xphi, F5_XXphi=pgf->F5_XXphi;
-  double F5_phiphi=pgf->F5_phiphi, F5_Xphiphi=pgf->F5_Xphiphi;
+  double F5_X=pgf->F5_X, F5_XX=pgf->F5_XX;
+  double F5_phi=pgf->F5_phi;
 
   /* Computing density, pressure (also rewritten as shift and current) */
 
@@ -463,24 +433,58 @@ int gravity_functions_building_blocks_from_Gs_smg(
 }
 
 
-/**
-* Get gravity functions As from alphas.
-*
-* @param pba                  Input: pointer to background structure
-* @param pvecback             Input/Output: vector of background quantities
-* @param pvecback_derivs      Input: vector of derivatives
-* @return the error status
-*/
-int gravity_functions_As_from_alphas_smg(
-                                         struct background *pba,
-                                         double * pvecback,
-                                         double * pvecback_derivs
-                                         ) {
+/* Transform delta_phi = -phi' V_x before dividing the equations by D.
+ * r, s and t are the first three conformal derivatives of phi in units
+ * of Hc = aH. The spline derivative is with respect to ln(a).
+ * No inverse powers of phi' are needed, even at a field reversal. */
+static void gravity_functions_As_from_Cs_smg(const struct background *pba,
+                                             double *bg, const double *derivs) {
+  const double H = bg[pba->index_bg_H];
+  const double Hc = bg[pba->index_bg_a]*H;
+  const double r = bg[pba->index_bg_phi_prime_smg]/Hc;
+  const double s = bg[pba->index_bg_phi_prime_prime_smg]/(Hc*Hc);
+  const double t = derivs[pba->index_bg_phi_prime_prime_smg]/(Hc*Hc);
+  const double r2 = r*r;
+  const double D = bg[pba->index_bg_kinetic_D_over_phiphi_smg];
+  const double B = bg[pba->index_bg_braiding_over_phi_smg];
+  const double L = bg[pba->index_bg_beyond_horndeski_over_phi_smg];
 
+  bg[pba->index_bg_kinetic_D_smg] = r2*D;
+  bg[pba->index_bg_A0_smg] = r*bg[pba->index_bg_C0_smg] + 0.5*s*B;
+  bg[pba->index_bg_A1_smg] = r2*bg[pba->index_bg_C1_smg];
+  bg[pba->index_bg_A2_smg] = r2*bg[pba->index_bg_C2_smg];
+  bg[pba->index_bg_A3_smg] = r2*bg[pba->index_bg_C3_smg];
+  bg[pba->index_bg_A4_smg] = r2*r*bg[pba->index_bg_C4_smg];
+  bg[pba->index_bg_A5_smg] = r2*r*bg[pba->index_bg_C5_smg];
+  bg[pba->index_bg_A6_smg] = r2*(r*bg[pba->index_bg_C6_smg] + s*bg[pba->index_bg_C4_smg]);
+  bg[pba->index_bg_A7_smg] = r2*(r*bg[pba->index_bg_C7_smg] + 2.*s*bg[pba->index_bg_C5_smg]);
+  bg[pba->index_bg_A8_smg] = r*bg[pba->index_bg_C8_smg] - s*L;
+  bg[pba->index_bg_A9_smg] = r*bg[pba->index_bg_C9_smg];
+  bg[pba->index_bg_A10_smg] = r*bg[pba->index_bg_C10_smg];
+  bg[pba->index_bg_A11_smg] = r*(r*bg[pba->index_bg_C11_smg] - 2.*s*D);
+  bg[pba->index_bg_A12_smg] = r*(r*bg[pba->index_bg_C12_smg] + s*bg[pba->index_bg_C11_smg] - t*D);
+  bg[pba->index_bg_A13_smg] = r*(r*bg[pba->index_bg_C13_smg] - s*bg[pba->index_bg_C3_smg]);
+  bg[pba->index_bg_A14_smg] = r*bg[pba->index_bg_C14_smg];
+  bg[pba->index_bg_A15_smg] = r*bg[pba->index_bg_C15_smg];
+  bg[pba->index_bg_A16_smg] = r*bg[pba->index_bg_C16_smg] + s*bg[pba->index_bg_C14_smg];
+
+  /* In field units the GLPV correction is 2 L (C9 - C0 - L Q).
+   * Terms proportional to s cancel because C3 = B L. Evaluate the ratio
+   * here, since both V_x quantities vanish when r = 0. */
+  const double Q = 1.5*(bg[pba->index_bg_rho_tot_wo_smg] + bg[pba->index_bg_p_tot_wo_smg])
+                   /(H*H*bg[pba->index_bg_M2_smg]);
+  const double gradient = -bg[pba->index_bg_C13_smg] - 0.5*B*bg[pba->index_bg_C10_smg]
+                          + 2.*L*(bg[pba->index_bg_C9_smg] - bg[pba->index_bg_C0_smg] - L*Q);
+  bg[pba->index_bg_cs2num_smg] = r2*gradient;
+  bg[pba->index_bg_cs2_smg] = (gradient == D) ? 1. : gradient/D;
+}
+
+static void gravity_functions_As_from_alphas_smg(const struct background *pba,
+                                                 double *pvecback,
+                                                 const double *pvecback_derivs) {
   // basic background quantities
   double a = pvecback[pba->index_bg_a];
   double H = pvecback[pba->index_bg_H];
-  double H_p = pvecback[pba->index_bg_H_prime];
   double p_tot = pvecback[pba->index_bg_p_tot_wo_smg];
   double rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
   double p_smg = pvecback[pba->index_bg_p_smg];
@@ -496,13 +500,10 @@ int gravity_functions_As_from_alphas_smg(
   double run = pvecback[pba->index_bg_M2_running_smg];
   double ten = pvecback[pba->index_bg_tensor_excess_smg];
   double beh = pvecback[pba->index_bg_beyond_horndeski_smg];
-  double dM2 = pvecback[pba->index_bg_delta_M2_smg];
 
   // need to update the time derivatives of the interesting functions
   double kin_p = factor*pvecback_derivs[pba->index_bg_kineticity_smg];
   double bra_p = factor*pvecback_derivs[pba->index_bg_braiding_smg];
-  double run_p = factor*pvecback_derivs[pba->index_bg_M2_running_smg];
-  double ten_p = factor*pvecback_derivs[pba->index_bg_tensor_excess_smg];
   double beh_p = factor*pvecback_derivs[pba->index_bg_beyond_horndeski_smg];
   double p_tot_p = factor*pvecback_derivs[pba->index_bg_p_tot_wo_smg];
   double p_smg_p = factor*pvecback_derivs[pba->index_bg_p_smg];
@@ -611,26 +612,26 @@ int gravity_functions_As_from_alphas_smg(
 	- (kin_p + 3./2.*bra*bra_p)/a/H;
 
   // A12
-	pvecback[pba->index_bg_A12_smg] =
-	+ kin/2. - 3.*bra*(3./2. - bra) - run*(kin + 3./2.*pow(bra,2))
-	- 9./4.*(
-		+ (6.*DelM2/M2 + bra*(2./M2 - 7. + 2.*bra))*pow(H,-2)*rho_tot
-		+ (6.*DelM2/M2  - 2.*kin + bra*(2./M2 - 5. - 2.*bra))*pow(H,-2)*p_tot
-		+ (6. - 5.*bra - 2.*pow(bra,2) - 2.*kin)*pow(H,-2)*p_smg
-		- 6.*(1./M2 - 2. + bra)*pow(H,-4)*p_tot*p_smg
-		+ 3.*(2. - bra)*pow(H,-4)*pow(p_smg,2)
-		+ 3.*(2.*DelM2/M2 - bra)*(
-			+ rho_tot*p_tot + pow(p_tot,2) + rho_tot*p_smg
-		)*pow(H,-4)
-		+ (2. - bra)*(
-			+ 3. - 2.*bra + 3.*pow(H,-2)*(p_tot + p_smg)
-		)*pow(H,-2)*rho_smg
-		+ 2.*bra*pow(H,-3)*p_tot_p/a/M2
-	)
-	- (
-	 	+ kin_p
-	 	+ 3./2.*(3. + bra + 3.*pow(H,-2)*(p_tot + p_smg))*bra_p
-	)/a/H;
+  pvecback[pba->index_bg_A12_smg] =
+  + kin/2. - 3.*bra*(3./2. - bra) - run*(kin + 3./2.*pow(bra,2))
+  - 9./4.*(
+    + (6.*DelM2/M2 + bra*(2./M2 - 7. + 2.*bra))*pow(H,-2)*rho_tot
+    + (6.*DelM2/M2  - 2.*kin + bra*(2./M2 - 5. - 2.*bra))*pow(H,-2)*p_tot
+    + (6. - 5.*bra - 2.*pow(bra,2) - 2.*kin)*pow(H,-2)*p_smg
+    - 6.*(1./M2 - 2. + bra)*pow(H,-4)*p_tot*p_smg
+    + 3.*(2. - bra)*pow(H,-4)*pow(p_smg,2)
+    + 3.*(2.*DelM2/M2 - bra)*(
+      + rho_tot*p_tot + pow(p_tot,2) + rho_tot*p_smg
+    )*pow(H,-4)
+    + (2. - bra)*(
+      + 3. - 2.*bra + 3.*pow(H,-2)*(p_tot + p_smg)
+    )*pow(H,-2)*rho_smg
+    + 2.*bra*pow(H,-3)*p_tot_p/a/M2
+  )
+  - (
+     + kin_p
+     + 3./2.*(3. + bra + 3.*pow(H,-2)*(p_tot + p_smg))*bra_p
+  )/a/H;
 
   // A13
 	pvecback[pba->index_bg_A13_smg] =
@@ -656,31 +657,6 @@ int gravity_functions_As_from_alphas_smg(
 	)*pow(H,-2);
 
 
-  // NOTE: this could be written in terms of the A's and B's variables.
-
-  pvecback[pba->index_bg_lambda_1_smg] = (run + (-1.)*ten)*(-3.)*bra + (1. + ten)*kin;
-
-  pvecback[pba->index_bg_lambda_2_smg] = (- 2.*dM2 + bra*M2)*(rho_tot + p_tot)*(-3.)/2.*pow(H,-2)*pow(M2,-1) + ((-2.) + bra)*(rho_smg + p_smg)*(-3.)/2.*pow(H,-2) + pow(H,-1)*bra_p*pow(a,-1);
-
-	pvecback[pba->index_bg_lambda_3_smg] = (2. + run)*(-1.)/2.*pvecback[pba->index_bg_kinetic_D_smg] + (-3.)/4.*bra*pvecback[pba->index_bg_lambda_2_smg];
-
-	pvecback[pba->index_bg_lambda_4_smg] = kin*pvecback[pba->index_bg_lambda_2_smg] + (2.*kin*bra_p + (-1.)*bra*kin_p)*(-1.)*pow(H,-1)*pow(a,-1);
-
-	pvecback[pba->index_bg_lambda_5_smg] = (bra + 2.*run + (-2.)*ten + bra*ten)*3./2.*bra + (run + (-1.)*ten)*pvecback[pba->index_bg_kinetic_D_smg] + 3./2.*bra*pvecback[pba->index_bg_lambda_2_smg];
-
-	pvecback[pba->index_bg_lambda_6_smg] = 3./2.*(((9./2.*bra + kin)*dM2*pow(M2,-1) + (-9.)/4.*pow(bra,2) - bra*kin/2. + pvecback[pba->index_bg_kinetic_D_smg]*run)*pow(rho_tot,2) + ((9.*bra + kin)*dM2*pow(M2,-1) + (-9.)/2.*pow(bra,2) - bra*kin/2. + pvecback[pba->index_bg_kinetic_D_smg]*run)*rho_tot*p_tot + 9./2.*bra*(dM2 - M2*bra/2.)*pow(M2,-1)*pow(p_tot,2) + (kin*dM2*pow(M2,-1) - bra*kin/2. + pvecback[pba->index_bg_kinetic_D_smg]*run)*(rho_tot + p_tot)*rho_smg + ((kin - bra*kin/2. + pvecback[pba->index_bg_kinetic_D_smg]*run)*rho_smg + ((9.*bra + kin)*(2. - bra)/2. + pvecback[pba->index_bg_kinetic_D_smg]*run - 9./2.*bra*pow(M2,-1))*rho_tot + 9.*bra*(1. - bra/2. - pow(M2,-1)/2.)*p_tot)*(rho_smg + p_smg) + 9./2.*bra*(1. - bra/2.)*pow(rho_smg + p_smg,2))*pow(H,-4) + (((9.*bra*(rho_tot + p_tot) - 2.*kin*(rho_tot + rho_smg)) + (rho_smg + p_smg)*9.*bra)*bra_p/2. + (rho_tot + rho_smg)*bra*kin_p + (2.*dM2*kin + 3.*pow(bra,2)*M2)*3./2.*pow(M2,-1)*p_tot_p + 3.*pvecback[pba->index_bg_kinetic_D_smg]*p_smg_p)*pow(H,-3)*pow(a,-1)/2.;
-
-	pvecback[pba->index_bg_lambda_7_smg] = ((-2.) + bra)*(4. + run)*(-1.)/8.*pvecback[pba->index_bg_kinetic_D_smg] + ((-2.)*(2. + dM2) + bra*M2)*(rho_tot + p_tot)*3./16.*pow(H,-2)*pvecback[pba->index_bg_kinetic_D_smg]*pow(M2,-1) + ((-2.) + bra)*(rho_smg + p_smg)*3./16.*pow(H,-2)*pvecback[pba->index_bg_kinetic_D_smg] + (pvecback[pba->index_bg_kinetic_D_smg]*bra_p + ((-2.) + bra)*((-3.)*bra*bra_p + (-1.)*kin_p))*1./8.*pow(H,-1)*pow(a,-1);
-
-	pvecback[pba->index_bg_lambda_8_smg] = ((-2.) + bra)*(4. + run)*1./8.*pvecback[pba->index_bg_kinetic_D_smg] + 3./8.*(rho_tot + p_tot)*(((-9.)*bra + (-2.)*pvecback[pba->index_bg_kinetic_D_smg]*(3. + 2.*dM2 - bra*M2))*(-1.)/2. + (-rho_tot*dM2 - (p_smg + rho_smg*M2))*9.*pow(H,-2)*pow(M2,-1))*pow(H,-2)*pow(M2,-1) + ((-2.) + bra)*(rho_smg + p_smg)*(-3.)/8.*pow(H,-2)*pvecback[pba->index_bg_kinetic_D_smg] + (-2.*dM2 + bra*M2)*(rho_tot + p_tot)*(p_tot + p_smg)*27./16.*pow(H,-4)*pow(M2,-2) + ((-9.)*(rho_tot + p_tot) + (-6.)*bra*pow(H,2)*M2 + 3.*pow(bra,2)*pow(H,2)*M2 + (-1.)*pow(H,2)*pvecback[pba->index_bg_kinetic_D_smg]*M2)*1./8.*pow(H,-3)*pow(M2,-1)*bra_p*pow(a,-1) + ((-2.) + bra)*1./8.*pow(H,-1)*kin_p*pow(a,-1) + ((-2.) + bra)*9./16.*bra*pow(H,-3)*pow(M2,-1)*p_tot_p*pow(a,-1);
-
-	pvecback[pba->index_bg_lambda_9_smg] = ((-2.) + 3.*bra)*pvecback[pba->index_bg_kinetic_D_smg] + 2.*pvecback[pba->index_bg_lambda_3_smg] + (pvecback[pba->index_bg_kinetic_D_smg] + (-1.)*pvecback[pba->index_bg_lambda_2_smg])*(((-3.) + 2.*bra)*(-3.)/2. + (p_tot + p_smg)*9./2.*pow(H,-2)) + (3.*bra*bra_p + kin_p)*(-1.)*pow(H,-1)*pow(a,-1) + (-9.)/2.*bra*pow(H,-3)*pow(M2,-1)*p_tot_p*pow(a,-1);
-
-	pvecback[pba->index_bg_lambda_10_smg] = (pvecback[pba->index_bg_kinetic_D_smg] + (-1.)*pvecback[pba->index_bg_lambda_3_smg])*(-2.) + (3.*bra*dM2 + kin*M2)*(rho_tot + p_tot)*3.*pow(H,-2)*pow(M2,-1) + (3.*bra + kin)*(rho_smg + p_smg)*3.*pow(H,-2) + (-1.)*pow(H,-1)*kin_p*pow(a,-1);
-
-  pvecback[pba->index_bg_lambda_11_smg] = bra + 2.*run - (2.-bra)*ten;
-
-
   pvecback[pba->index_bg_cs2num_smg] = 
     + (2. - bra)*(bra + 2.*beh + 2.*run + 2.*beh*run - 2.*ten + bra*ten)/2.
     + 3./2.*(2. - bra)*(1. + beh)*pow(H,-2)*(rho_smg + p_smg)
@@ -696,25 +672,45 @@ int gravity_functions_As_from_alphas_smg(
 	else {
 		pvecback[pba->index_bg_cs2_smg] = pvecback[pba->index_bg_cs2num_smg]/pvecback[pba->index_bg_kinetic_D_smg];
 	}
+}
 
-  // NOTE: Geff and slip are calculated for Horndeski. Consider extending them to
-  // beyond Horndeski
-	double beta_1 = (run + (-1.)*ten)*2. + (1. + ten)*bra;
-	double beta_2 = 2.*beta_1 + (2. + (-2.)*M2 + bra*M2)*(rho_tot + p_tot)*(-3.)*pow(H,-2)*pow(M2,-1) + ((-2.) + bra)*(rho_smg + p_smg)*(-3.)*pow(H,-2) + 2.*pow(H,-1)*bra_p*pow(a,-1);
+/* The optional additive kineticity regulator modifies alpha_K only.
+ * Keep its original alpha equations, as it is absent from the action. */
+int gravity_functions_As_smg(struct background *pba, double *pvecback,
+                             double *pvecback_derivs) {
+  if (pba->field_evolution_smg && pba->kineticity_safe_smg == 0.)
+    gravity_functions_As_from_Cs_smg(pba, pvecback, pvecback_derivs);
+  else
+    gravity_functions_As_from_alphas_smg(pba, pvecback, pvecback_derivs);
 
-	if (bra*beta_1 == 0.) {
-		pvecback[pba->index_bg_G_eff_smg] = 1./M2;
-	}
-	else {
-		pvecback[pba->index_bg_G_eff_smg] = (1. - bra*beta_1*pow(bra*beta_1 - beta_2,-1))/M2;
-	}
+  const double H = pvecback[pba->index_bg_H];
+  const double a = pvecback[pba->index_bg_a];
+  const double M2 = pvecback[pba->index_bg_M2_smg];
+  const double run = pvecback[pba->index_bg_M2_running_smg];
+  const double ten = pvecback[pba->index_bg_tensor_excess_smg];
+  const double bra = pvecback[pba->index_bg_braiding_smg];
+  const double bra_p = a*H*pvecback_derivs[pba->index_bg_braiding_smg];
+  const double rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
+  const double p_tot = pvecback[pba->index_bg_p_tot_wo_smg];
+  const double rho_smg = pvecback[pba->index_bg_rho_smg];
+  const double p_smg = pvecback[pba->index_bg_p_smg];
 
-  if (2.*(run - ten)*beta_1 + ten*beta_2 == 0.) {
-		pvecback[pba->index_bg_slip_eff_smg] = 1.;
-	}
-	else {
-		pvecback[pba->index_bg_slip_eff_smg] = 1. - (2.*(run - ten)*beta_1 + ten*beta_2)*pow((run - ten)*2.*beta_1 + (1. + ten)*beta_2,-1);
-	}
+  /* Horndeski high-k diagnostics in Newtonian gauge, independent of
+   * the evolution variable and QS switch. G_eff sources Phi (spatial
+   * curvature), slip = Phi/Psi. Retain the decoupled limits at 0/0. */
+  const double beta_1 = 2.*(run - ten) + (1. + ten)*bra;
+  const double beta_2 = 2.*beta_1
+    - 3.*((2. - 2.*M2 + bra*M2)*(rho_tot + p_tot))*pow(H,-2)*pow(M2,-1)
+    - 3.*((bra - 2.)*(rho_smg + p_smg))*pow(H,-2)
+    + 2.*pow(H,-1)*bra_p*pow(a,-1);
+  const double mixing = bra*beta_1;
+  const double running = 2.*(run - ten)*beta_1;
+  const double anisotropy = running + ten*beta_2;
+
+  pvecback[pba->index_bg_G_eff_smg] =
+    (mixing == 0.) ? 1./M2 : (1. + mixing/(beta_2 - mixing))/M2;
+  pvecback[pba->index_bg_slip_eff_smg] =
+    (anisotropy == 0.) ? 1. : 1. - anisotropy/(running + (1. + ten)*beta_2);
 
   return _SUCCESS_;
 }
@@ -725,7 +721,9 @@ int gravity_functions_As_from_alphas_smg(
 *
 * @param pba                  Input: pointer to background structure
 * @param pvecback             Input/Output: vector of background quantities
-* @param pvecback_derivs      Input: vector of derivatives
+* @param a                   Input: scale factor
+* @param pvecback_B          Input: integrated background variables
+* @param pgf                 Input: gravity functions and their derivatives
 * @return the error status
 */
 int gravity_functions_Bs_from_Gs_smg(
@@ -738,11 +736,9 @@ int gravity_functions_Bs_from_Gs_smg(
 
   /* Define local variables */
   double H = pvecback[pba->index_bg_H];
-  double phi = pvecback_B[pba->index_bi_phi_smg];
   double phi_prime = pvecback_B[pba->index_bi_phi_prime_smg];
   double X = 0.5*pow(phi_prime/a,2);
 
-  double G2=pgf->G2;
   double G2_X=pgf->G2_X, G2_XX=pgf->G2_XX, G2_XXX=pgf->G2_XXX;
   double G2_phi=pgf->G2_phi, G2_Xphi=pgf->G2_Xphi, G2_XXphi=pgf->G2_XXphi;
   double G2_phiphi=pgf->G2_phiphi, G2_Xphiphi=pgf->G2_Xphiphi;
@@ -750,7 +746,6 @@ int gravity_functions_Bs_from_Gs_smg(
   double G3_phi=pgf->G3_phi, G3_Xphi=pgf->G3_Xphi, G3_XXphi=pgf->G3_XXphi;
   double G3_phiphi=pgf->G3_phiphi, G3_Xphiphi=pgf->G3_Xphiphi;
   double G3_phiphiphi=pgf->G3_phiphiphi;
-  double G4=pgf->G4, DG4=pgf->DG4;
   double G4_X=pgf->G4_X, G4_XX=pgf->G4_XX, G4_XXX=pgf->G4_XXX, G4_XXXX=pgf->G4_XXXX;
   double G4_phi=pgf->G4_phi, G4_Xphi=pgf->G4_Xphi, G4_XXphi=pgf->G4_XXphi, G4_XXXphi=pgf->G4_XXXphi;
   double G4_phiphi=pgf->G4_phiphi, G4_Xphiphi=pgf->G4_Xphiphi, G4_XXphiphi=pgf->G4_XXphiphi;
@@ -1140,41 +1135,10 @@ int gravity_functions_Bs_from_Gs_smg(
 * @param pvecback             Input/Output: vector of background quantities
 * @return the error status
 */
-int gravity_functions_Cs_from_Bs_smg(
-                                     struct background *pba,
-                                     double * pvecback,
-                                     double * pvecback_derivs
-                                     ) {
-
-  // basic background quantities
-  double a = pvecback[pba->index_bg_a];
-  double H = pvecback[pba->index_bg_H];
-  double H_p = pvecback[pba->index_bg_H_prime];
-  double p_tot = pvecback[pba->index_bg_p_tot_wo_smg];
-  double rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
-  double p_smg = pvecback[pba->index_bg_p_smg];
-  double rho_smg = pvecback[pba->index_bg_rho_smg];
-  // factor to convert lna derivatives to tau derivatives
-  double factor = a*H;
-
+int gravity_functions_Cs_from_Bs_smg(struct background *pba, double *pvecback) {
   // alphas
-  double M2 = pvecback[pba->index_bg_M2_smg];
-  double DelM2 = pvecback[pba->index_bg_delta_M2_smg];
-  double kin = pvecback[pba->index_bg_kineticity_smg];
-  double bra = pvecback[pba->index_bg_braiding_smg];
   double run = pvecback[pba->index_bg_M2_running_smg];
   double ten = pvecback[pba->index_bg_tensor_excess_smg];
-  double beh = pvecback[pba->index_bg_beyond_horndeski_smg];
-  double dM2 = pvecback[pba->index_bg_delta_M2_smg];
-
-  // need to update the time derivatives of the interesting functions
-  double kin_p = factor*pvecback_derivs[pba->index_bg_kineticity_smg];
-  double bra_p = factor*pvecback_derivs[pba->index_bg_braiding_smg];
-  double run_p = factor*pvecback_derivs[pba->index_bg_M2_running_smg];
-  double ten_p = factor*pvecback_derivs[pba->index_bg_tensor_excess_smg];
-  double beh_p = factor*pvecback_derivs[pba->index_bg_beyond_horndeski_smg];
-  double p_tot_p = factor*pvecback_derivs[pba->index_bg_p_tot_wo_smg];
-  double p_smg_p = factor*pvecback_derivs[pba->index_bg_p_smg];
 
   // alphas over scalar field
   double kin_ss = pvecback[pba->index_bg_kineticity_over_phiphi_smg];

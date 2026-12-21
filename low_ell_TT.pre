@@ -1,0 +1,6 @@
+# Optional precision settings tested for unlensed TT, 2 <= ell <= 150.
+# Use with the current hi_class release, removing duplicate keys in the .ini.
+transfer_neglect_l_half_S_t0 = 0
+transfer_neglect_l_half_S_t1 = 0
+perturbations_sampling_stepsize = 0.025
+perturbations_sampling_boost_above_age_fraction = 0.9

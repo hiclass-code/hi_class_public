@@ -1,3 +1,22 @@
+/* ===================================================================== */
+/* This is CLASS, the Cosmic Linear Anisotropy Solving System            */
+/* Copyright (C) 2026  Julien Lesgourgues, Thomas Tram, Nils Schoeneberg */
+/*                                                                       */
+/*  This library is free software; you can redistribute it and/or        */
+/*  modify it under the terms of the GNU Lesser General Public           */
+/*  License as published by the Free Software Foundation; either         */
+/*  version 3 of the License, or (at your option) any later version.     */
+/*                                                                       */
+/*  This library is distributed in the hope that it will be useful,      */
+/*  but WITHOUT ANY WARRANTY; without even the implied warranty of       */
+/*  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU    */
+/*  Lesser General Public License for more details.                      */
+/*                                                                       */
+/*  You should have received a copy of the GNU Lesser General Public     */
+/*  License along with this library;                                     */
+/*  if not, see <https://www.gnu.org/licenses/>.                         */
+/* ===================================================================== */
+
 /** @file input.c Documented input module.
  *
  * Julien Lesgourgues, 27.08.2010
@@ -538,7 +557,7 @@ int input_shooting(struct file_content * pfc,
   int unknown_parameters_size;
   int counter, index_target;
   int fevals=0;
-  double xzero;
+  double xzero = 0.; /* also written to the input when shooting fails */
   double *dxdF, *x_inout;
   int target_indices[_NUM_TARGETS_];
   int needs_shooting;
@@ -951,7 +970,8 @@ int input_needs_shooting_for_target(struct file_content * pfc,
  *
  * @param xzero     Output: root x such that f(x)=0 up to tolerance (f(x) = input_fzerofun_1d)
  * @param fevals    Output: number of iterations (that is, of CLASS runs) needed to find the root
- * @param tol_x_rel Input : Relative tolerance compared to bracket of root that is used to find root.
+ * @param tol_x_rel Input : tolerance on the root relative to the root itself
+ * @param tol_F     Input : the root is also accepted once |f(x)| <= tol_F
  * @param pfzw      Input : pointer to workspace containing targets, unkown parameters and other relevant information
  * @param errmsg    Input/Output: Error message
  * @return the error status
@@ -975,6 +995,10 @@ int input_find_root(double *xzero,
   class_call(input_get_guess(&x1, &dxdy, pfzw, errmsg),
              errmsg,
              errmsg);
+
+  /* If the shooting fails, the input is read once more with *xzero before the error is reported
+     in background_init(): it must be a valid value of the unknown (e.g. not h = 0) */
+  *xzero = x1;
 
   class_call(input_fzerofun_1d(x1, pfzw, &f1, errmsg),
              errmsg,
@@ -1000,6 +1024,7 @@ int input_find_root(double *xzero,
     *xzero = x1;
     return _SUCCESS_;
   }
+  dx = 1.5*f1*dxdy;
 
   /** Then we do a linear hunt for the boundaries */
   /* Try fifteen times to go above and below the root (i.e. where shooting succeeds) */
@@ -1033,11 +1058,15 @@ int input_find_root(double *xzero,
     f1 = f2;
   }
 
-  /** Find root using Ridders method (Exchange for bisection if you are old-school) */
+  /** Find root using Ridders method (Exchange for bisection if you are old-school).
+      The tolerance is relative to the root, not to the bracket: the bracket can be orders of
+      magnitude wider than the root, e.g. when the amplitude of a scalar-field potential
+      (root ~1e-7) is tuned from the user's value with dxdy = 1 (bracket ~1). */
   class_call(input_fzero_ridder(input_fzerofun_1d,
                                 x1,
                                 x2,
-                                tol_x_rel*MAX(fabs(x1),fabs(x2)),
+                                tol_x_rel,
+                                tol_F,
                                 pfzw,
                                 &f1,
                                 &f2,
@@ -1090,7 +1119,8 @@ int input_fzerofun_1d(double input,
  * @param func   Input: function y=f(x), with arguments: x, pointer to y, and another pointer containing several fixed parameters
  * @param x1            Input: lower boundary x1<x
  * @param x2            Input: upper boundary x<x2
- * @param xtol          Input: tolerance: |x- true root|<xtol
+ * @param xtol_rel      Input: relative tolerance: |x- true root|<xtol_rel*|x|
+ * @param ftol          Input: x is also accepted as the root once |f(x)|<=ftol
  * @param param         Input: fixed parameters passed to f(x)
  * @param Fx1           Input: f(x1)
  * @param Fx2           Input: f(x2)
@@ -1106,7 +1136,8 @@ int input_fzero_ridder(int (*func)(double x,
                                    ErrorMsg error_message),
                        double x1,
                        double x2,
-                       double xtol,
+                       double xtol_rel,
+                       double ftol,
                        void *param,
                        double *Fx1,
                        double *Fx2,
@@ -1147,7 +1178,7 @@ int input_fzero_ridder(int (*func)(double x,
         return _SUCCESS_;
       }
       xnew=xm+(xm-xl)*((fl >= fh ? 1.0 : -1.0)*fm/s);
-      if (fabs(xnew-ans) <= xtol) {
+      if (fabs(xnew-ans) <= xtol_rel*fabs(xnew)) {
         *xzero = ans;
         return _SUCCESS_;
       }
@@ -1156,7 +1187,7 @@ int input_fzero_ridder(int (*func)(double x,
       class_call((*func)(ans, param, &fnew, error_message),
                  error_message, error_message);
       *fevals = (*fevals)+1;
-      if (fnew == 0.0){
+      if (fabs(fnew) <= ftol){
         *xzero = ans;
         return _SUCCESS_;
       }
@@ -1178,7 +1209,7 @@ int input_fzero_ridder(int (*func)(double x,
       else{
         return _FAILURE_;
       }
-      if (fabs(xh-xl) <= xtol) {
+      if (fabs(xh-xl) <= xtol_rel*fabs(ans)) {
         *xzero = ans;
         return _SUCCESS_;
       }
@@ -1715,9 +1746,8 @@ int input_read_precisions(struct file_content * pfc,
      We CANNOT gate this on pba->has_smg: that flag receives its default in
      input_default_params (called from input_read_parameters), which runs
      AFTER this function — here it is still uninitialized memory. Instead we
-     peek at the input directly: smg is enabled iff Omega_smg is given and
-     nonzero, the exact condition under which input_read_parameters will later
-     call input_read_parameters_smg and set has_smg. */
+     inspect the input directly. The integration tolerance also applies to
+     debug runs, which keep their existing ISW and background sampling. */
   {
     int Nloga; double Omega_smg; int flag_Nloga, flag_smg;
     class_call(parser_read_double(pfc,"Omega_smg",&Omega_smg,&flag_smg,errmsg),
@@ -1743,6 +1773,25 @@ int input_read_precisions(struct file_content * pfc,
                  errmsg,errmsg);
       if (flag_Nloga == _FALSE_)
         ppr->background_Nloga = 3000;
+    }
+
+    /* Match the precedence used by input_read_parameters. */
+    if (flag_smg == _FALSE_) {
+      class_call(parser_read_double(pfc,"Omega_smg_debug",&Omega_smg,&flag_smg,errmsg),
+                 errmsg,errmsg);
+    }
+    if ((flag_smg == _TRUE_) && (Omega_smg != 0.)) {
+      int flag_tol_background;
+
+      /* Retain the tighter SMG tolerance unless explicitly overridden.
+         At 1.e-7, integration errors can make c_s^2 spuriously negative
+         on the normal branch of cccg_exp. */
+      class_call(parser_read_double(pfc,"tol_background_integration",
+                                    &ppr->tol_background_integration,
+                                    &flag_tol_background,errmsg),
+                 errmsg,errmsg);
+      if (flag_tol_background == _FALSE_)
+        ppr->tol_background_integration = 1.e-10;
     }
   }
 
@@ -1866,6 +1915,12 @@ int input_read_parameters(struct file_content * pfc,
   /** Read parameters for output quantities */
   class_call(input_read_parameters_output(pfc,pba,pth,ppt,ptr,ppm,phr,pfo,ple,psd,pop,
                                           errmsg),
+             errmsg,
+             errmsg);
+
+  /** Choose the evolver for the perturbations, unless 'evolver' is set in the input file */
+  class_call(input_select_perturbations_evolver(pfc,ppr,pba,pth,ppt,
+                                                errmsg),
              errmsg,
              errmsg);
 
@@ -5028,6 +5083,7 @@ int input_read_parameters_spectra(struct file_content * pfc,
   char string1[_ARGUMENT_LENGTH_MAX_];
   int int1;
   double * pointer1;
+  double * pointer2;
   int i;
   double z_max=0.;
   int bin;
@@ -5071,16 +5127,59 @@ int input_read_parameters_spectra(struct file_content * pfc,
       else if (strstr(string1,"dirac") != NULL){
         ppt->selection=dirac;
       }
+      else if (strstr(string1,"tabulated") != NULL){
+        ppt->selection=tabulated;
+      }
       else {
-        class_stop(errmsg,"You specified 'selection' as '%s'. It has to be one of {'gaussian','tophat','dirac'}.",string1);
+        class_stop(errmsg,"You specified 'selection' as '%s'. It has to be one of {'gaussian','tophat','dirac','tabulated'}.",string1);
       }
     }
 
     /* Read */
-    class_call(parser_read_list_of_doubles(pfc,"selection_mean",&(int1),&(pointer1),&flag1,errmsg),
-               errmsg,
-               errmsg);
-    if ((flag1 == _TRUE_) && (int1>0)) {
+    if (ppt->selection == tabulated) {
+
+      class_call(parser_read_string(pfc,"selection_file",&string1,&flag1,errmsg),
+                 errmsg,
+                 errmsg);
+      class_test(flag1 == _FALSE_,
+                 errmsg,
+                 "With selection = tabulated, you must pass the name of the file containing the selection functions in 'selection_file'.");
+      class_read_string("selection_file",ptr->selection_file_name);
+
+      /* Read the file once to find the number of bins, their mean redshift and their redshift range */
+      class_call(transfer_selection_file_read(ptr->selection_file_name,
+                                              &int1,
+                                              &(ppt->selection_num),
+                                              &pointer1,
+                                              &pointer2,
+                                              ppt->selection_mean,
+                                              ptr->selection_z_min,
+                                              ptr->selection_z_max,
+                                              errmsg),
+                 errmsg,
+                 errmsg);
+      free(pointer1);
+      free(pointer2);
+
+      for (i=0; i<ppt->selection_num; i++) {
+        /* Test */
+        class_test((i>0) && (ppt->selection_mean[i]<=ppt->selection_mean[i-1]),
+                   errmsg,
+                   "input of selection functions: the bins in file %s must be ordered by growing mean redshift; bin %d has mean redshift %e, bin %d has mean redshift %e.",
+                   ptr->selection_file_name,i-1,ppt->selection_mean[i-1],i,ppt->selection_mean[i]);
+        /* Complete set of parameters */
+        ppt->selection_width[i] = 0.;
+        ptr->selection_bias[i] = ptr->selection_bias[0];
+        ptr->selection_magnification_bias[i] = ptr->selection_magnification_bias[0];
+      }
+    }
+    else {
+
+      class_call(parser_read_list_of_doubles(pfc,"selection_mean",&(int1),&(pointer1),&flag1,errmsg),
+                 errmsg,
+                 errmsg);
+    }
+    if ((ppt->selection != tabulated) && (flag1 == _TRUE_) && (int1>0)) {
       /* Test */
       class_test(int1 > _SELECTION_NUM_MAX_,errmsg,
                  "you want to compute density Cl's for %d different bins, hence you should increase _SELECTION_NUM_MAX_ in include/perturbations.h to at least this number.",int1);
@@ -5127,54 +5226,54 @@ int input_read_parameters_spectra(struct file_content * pfc,
         }
         free(pointer1);
       }
+    }
 
-      /* Read */
-      class_call(parser_read_list_of_doubles(pfc,"selection_bias",&int1,&pointer1,&flag1,errmsg),
-                 errmsg,
-                 errmsg);
-      /* Complete set of parameters */
-      if ((flag1 == _TRUE_) && (int1>0)) {
-        if (int1==1) {
-          for (i=0; i<ppt->selection_num; i++) {
-            ptr->selection_bias[i] = pointer1[0];
-          }
+    /* Read */
+    class_call(parser_read_list_of_doubles(pfc,"selection_bias",&int1,&pointer1,&flag1,errmsg),
+               errmsg,
+               errmsg);
+    /* Complete set of parameters */
+    if ((flag1 == _TRUE_) && (int1>0)) {
+      if (int1==1) {
+        for (i=0; i<ppt->selection_num; i++) {
+          ptr->selection_bias[i] = pointer1[0];
         }
-        else if (int1==ppt->selection_num) {
-          for (i=0; i<int1; i++) {
-            ptr->selection_bias[i] = pointer1[i];
-          }
-        }
-        else {
-          class_stop(errmsg,
-                     "In input for selection function, you asked for %d bin centers and %d bin biases; number of bins unclear; you should pass either one bin bias (common to all bins) or %d bin biases.",
-                     ppt->selection_num,int1,ppt->selection_num);
-        }
-        free(pointer1);
       }
+      else if (int1==ppt->selection_num) {
+        for (i=0; i<int1; i++) {
+          ptr->selection_bias[i] = pointer1[i];
+        }
+      }
+      else {
+        class_stop(errmsg,
+                   "In input for selection function, you asked for %d bin centers and %d bin biases; number of bins unclear; you should pass either one bin bias (common to all bins) or %d bin biases.",
+                   ppt->selection_num,int1,ppt->selection_num);
+      }
+      free(pointer1);
+    }
 
-      /* Read */
-      class_call(parser_read_list_of_doubles(pfc,"selection_magnification_bias",&int1,&pointer1,&flag1,errmsg),
-                 errmsg,
-                 errmsg);
-      /* Complete set of parameters */
-      if ((flag1 == _TRUE_) && (int1>0)) {
-        if (int1==1) {
-          for (i=0; i<ppt->selection_num; i++) {
-            ptr->selection_magnification_bias[i] = pointer1[0];
-          }
+    /* Read */
+    class_call(parser_read_list_of_doubles(pfc,"selection_magnification_bias",&int1,&pointer1,&flag1,errmsg),
+               errmsg,
+               errmsg);
+    /* Complete set of parameters */
+    if ((flag1 == _TRUE_) && (int1>0)) {
+      if (int1==1) {
+        for (i=0; i<ppt->selection_num; i++) {
+          ptr->selection_magnification_bias[i] = pointer1[0];
         }
-        else if (int1==ppt->selection_num) {
-          for (i=0; i<int1; i++) {
-            ptr->selection_magnification_bias[i] = pointer1[i];
-          }
-        }
-        else {
-          class_stop(errmsg,
-                     "In input for selection function, you asked for %d bin centers and %d bin biases; number of bins unclear; you should pass either one bin bias (common to all bins) or %d bin biases.",
-                     ppt->selection_num,int1,ppt->selection_num);
-        }
-        free(pointer1);
       }
+      else if (int1==ppt->selection_num) {
+        for (i=0; i<int1; i++) {
+          ptr->selection_magnification_bias[i] = pointer1[i];
+        }
+      }
+      else {
+        class_stop(errmsg,
+                   "In input for selection function, you asked for %d bin centers and %d bin biases; number of bins unclear; you should pass either one bin bias (common to all bins) or %d bin biases.",
+                   ppt->selection_num,int1,ppt->selection_num);
+      }
+      free(pointer1);
     }
 
     /* Read */
@@ -5192,6 +5291,11 @@ int input_read_parameters_spectra(struct file_content * pfc,
                errmsg);
     /* Complete set of parameters */
     if (flag1 == _TRUE_) {
+      /* Test */
+      class_test(ppt->selection == tabulated,
+                 errmsg,
+                 "With selection = tabulated, the selection function of each bin is the full dN/dz read in the file %s, it cannot be multiplied by the one passed in 'dNdz_selection'.",
+                 ptr->selection_file_name);
       if ((strstr(string1,"analytic") != NULL)){
         ptr->has_nz_analytic = _TRUE_;
       }
@@ -5322,6 +5426,9 @@ int input_read_parameters_spectra(struct file_content * pfc,
           if (ppt->selection==dirac) {
             z_max = ppt->selection_mean[bin];
           }
+          if (ppt->selection==tabulated) {
+            z_max = ptr->selection_z_max[bin];
+          }
           ppt->z_max_pk = MAX(ppt->z_max_pk,z_max);
         }
       }
@@ -5401,6 +5508,13 @@ int input_read_parameters_lensing(struct file_content * pfc,
     else {
       class_stop(errmsg,"you asked for lensed CMB Cls, but this requires a minimal number of options: 'modes' should include 's', 'output' should include 'tCl' and/or 'pCl', and also, importantly, 'lCl', the CMB lensing potential spectrum.");
     }
+  }
+  /* Without lensed Cl's, l_scalar_max is not increased, and we set
+     delta_l_max to zero. Then l_scalar_max - delta_l_max is always
+     the input parameter l_max_scalars (this is used in
+     perturbations_get_k_list()) */
+  else {
+    ppr->delta_l_max = 0;
   }
 
 
@@ -5758,6 +5872,84 @@ int input_read_parameters_additional(struct file_content* pfc,
 
 }
 
+
+/**
+ * Choose the evolver for the perturbations if the user has not set
+ * 'evolver' in the input file.
+ *
+ * Whether the system of perturbation equations is stiff depends on the
+ * model. With the tight-coupling approximation, the equations of the
+ * standard species are not stiff, and the explicit Dormand-Prince
+ * evolver rkdp45 is faster than ndf15 for the same accuracy. Some
+ * species and options make the system stiff, and an explicit evolver
+ * then has to take very small steps. Thus, we only use rkdp45 when none
+ * of them is present, and keep ndf15 otherwise.
+ *
+ * WARNING: the species and options that can make the system stiff are
+ * listed explicitly below. If you add a new one, you must add it to
+ * that list, otherwise the code will use rkdp45 for it.
+ *
+ * The default value of tol_perturbations_integration has been chosen
+ * for rkdp45. For ndf15, the same value gives a tighter integration.
+ *
+ * @param pfc     Input: pointer to local structure
+ * @param ppr     Input/Output: pointer to precision structure
+ * @param pba     Input: pointer to background structure
+ * @param pth     Input: pointer to thermodynamics structure
+ * @param ppt     Input: pointer to perturbations structure
+ * @param errmsg  Input: Error message
+ * @return the error status
+ */
+
+int input_select_perturbations_evolver(struct file_content * pfc,
+                                       struct precision * ppr,
+                                       struct background * pba,
+                                       struct thermodynamics * pth,
+                                       struct perturbations * ppt,
+                                       ErrorMsg errmsg){
+
+  /** Summary: */
+
+  /** - Define local variables */
+  int flag;
+  int int_param;
+
+  /** - If 'evolver' is set in the input file, keep that choice */
+  class_call(parser_read_int(pfc,"evolver",&int_param,&flag,errmsg),
+             errmsg,
+             errmsg);
+  if (flag == _TRUE_)
+    return _SUCCESS_;
+
+  /** - Keep the default ndf15 if the model has a species or an option
+      that can make the perturbation equations stiff: decaying dark
+      matter, decaying dark radiation, a scalar field, interacting dark
+      matter or dark radiation, perturbed recombination, or vector
+      modes. WARNING: a new species or option of this kind must be
+      added to this list.
+
+      The flags pba->has_dcdm, ... are only set by background_indices(),
+      after the input module: here they hold whatever was in memory (the
+      stack of input_try_unknown_parameters() during shooting, or the
+      previous model of the same HiClass object). So the species are
+      detected from their density parameters instead, with the same
+      tests as in background_indices() (decaying dark radiation only
+      exists together with decaying dark matter). */
+  if ((pba->Omega0_dcdmdr != 0.) ||
+      (pba->Omega0_scf != 0.) ||
+      (pba->Omega0_idr != 0.) ||
+      (pba->Omega0_idm != 0.) ||
+      (pba->Omega0_smg != 0.) ||
+      (ppt->has_perturbed_recombination == _TRUE_) ||
+      (ppt->has_vectors == _TRUE_))
+    return _SUCCESS_;
+
+  /** - Otherwise, use the explicit Dormand-Prince evolver rkdp45 */
+  ppr->evolver = rkdp45;
+
+  return _SUCCESS_;
+
+}
 
 /**
  * Read the parameters of output structure.
@@ -6318,13 +6510,13 @@ int input_default_params(struct background *pba,
   /** 5) Injection efficiency */
   pin->f_eff_type = f_eff_on_the_spot;
   pin->f_eff = 1.;
-  class_sprintf(pin->f_eff_file,"external/heating/example_f_eff_file.dat");
+  class_sprintf(pin->f_eff_file,"/external/heating/example_f_eff_file.dat");
 
   /** 6) Deposition function */
   pin->chi_type = chi_CK;
   /** 6.1) External file */
-  class_sprintf(pin->chi_z_file,"external/heating/example_chiz_file.dat");
-  class_sprintf(pin->chi_x_file,"external/heating/example_chix_file.dat");
+  class_sprintf(pin->chi_z_file,"/external/heating/example_chiz_file.dat");
+  class_sprintf(pin->chi_x_file,"/external/heating/example_chix_file.dat");
 
   /**
    * Default to input_read_parameters_nonlinear

@@ -143,14 +143,9 @@ int gravity_models_gravity_properties_smg(
 
      double N = pba->parameters_smg[0];
      double V0 = pba->parameters_smg[1];
-     double phi_prime_ini_smg = pba->parameters_smg[2];
      double phi_ini_smg =  pba->parameters_smg[3];
 
-     double P_ini = pow(phi_ini_smg, N);  // V=cte*P(phi)
-
      double phi_end_guess = fmax(phi_ini_smg,2); //guess the final value of the field
-
-     // class_test( ((abs(N)<1) || (abs(N)>7)), errmsg, "Exponent out of range. N must be a interger in (1,7)-range" );
 
      if (has_tuning_index_smg == _FALSE_)
        pba->tuning_index_smg = 1; //use V0 for default tuning
@@ -190,8 +185,6 @@ int gravity_models_gravity_properties_smg(
      pba->parameters_size_smg = 6;
      class_read_list_of_doubles("parameters_smg",pba->parameters_smg,pba->parameters_size_smg);
 
-     double K_ini = pba->parameters_smg[0];
-     double P_ini =  pba->parameters_smg[1];
      double V0 = pba->parameters_smg[2];
      double n = pba->parameters_smg[3];
      double m = pba->parameters_smg[4];
@@ -272,7 +265,6 @@ int gravity_models_gravity_properties_smg(
      //Note: f = phi/sqrt(alpha)
 
      if (pba->Omega_smg_debug == 0.) {
-       double phi_prime_ini = pba->parameters_smg[0];
        double f_ini = pba->parameters_smg[1];
        double alpha = pba->parameters_smg[2];
        double c = pba->parameters_smg[3];
@@ -798,7 +790,6 @@ int gravity_models_expansion_properties_smg(
 
   /* Define local variables */
   int flag2 = _FALSE_;
-  int n;
 
   //possible expansion histories. Can make tests, etc...
   if (strcmp(string1,"lcdm") == 0) {
@@ -890,7 +881,10 @@ int gravity_models_get_Gs_smg(
     double V, V_phi;
 
     V = pow(pba->H0/pba->h,2)* V0 * pow(phi, -n) * exp(lambda*pow(phi, m));
-    V_phi = (lambda * m * pow(phi, m) - n) /phi * V;
+    double dlnV = (lambda*m*pow(phi,m) - n)/phi;
+    double d2lnV = (lambda*m*(m-1.)*pow(phi,m) + n)/(phi*phi);
+    V_phi = dlnV*V;
+    pgf->G2_phiphi = -V*(dlnV*dlnV + d2lnV);
 
     pgf->G2 = X - V;
     pgf->G2_X = 1.;
@@ -904,16 +898,25 @@ int gravity_models_get_Gs_smg(
     double c2 = pow(pba->parameters_smg[3], 2);
     double p = pba->parameters_smg[4];
     double n = pba->parameters_smg[5];
-    double V, V_phi;
-    double x = tanh(phi/(sqrt(6*alpha)));
-    double y = sinh(sqrt(2/(3*alpha))*phi);
-    V = alpha* c2 * pow(x,p)/pow(1+x, 2*n);
+    double x = tanh(phi/sqrt(6.*alpha));
+    double dx = (1.-x*x)/sqrt(6.*alpha);
+    double d2x = -2.*x*dx/sqrt(6.*alpha);
 
-    V_phi = sqrt(2*alpha/3)*c2* pow(x,p)* (p +(p-2*n)*x)/(y * pow(1+x,2*n +1));
+    /* Differentiate x^p separately to avoid zero times a negative power at x=0. */
+    double xp = pow(x,p);
+    double xp_x = (p == 0.) ? 0. : p*pow(x,p-1.);
+    double xp_xx = (p == 0. || p == 1.) ? 0. : p*(p-1.)*pow(x,p-2.);
+    double prefactor = alpha*c2*pow(1.+x,-2.*n);
+    double V = prefactor*xp;
+    double V_x = prefactor*(xp_x - 2.*n*xp/(1.+x));
+    double V_xx = prefactor*(xp_xx - 4.*n*xp_x/(1.+x)
+                             + 2.*n*(2.*n+1.)*xp/((1.+x)*(1.+x)));
 
+    /* Apply the chain rule to V(x(phi)). */
     pgf->G2 = X - V;
     pgf->G2_X = 1.;
-    pgf->G2_phi = -V_phi;
+    pgf->G2_phi = -V_x*dx;
+    pgf->G2_phiphi = -(V_xx*dx*dx + V_x*d2x);
 
    class_test((phi < 0. ) && ( phi_prime > 0 )
            && (pba->parameters_tuned_smg == _TRUE_)
@@ -996,6 +999,8 @@ int gravity_models_get_Gs_smg(
     pgf->G2_X = omega/phi;
     pgf->G2_Xphi = -omega/pow(phi,2);
     pgf->G2_phi = -omega*X/pow(phi,2);
+    pgf->G2_phiphi = 2.*omega*X/pow(phi,3);
+    pgf->G2_Xphiphi = 2.*omega/pow(phi,3);
 
     pgf->DG4 = (phi-1.)/2.;
     pgf->G4 = phi/2.;
@@ -1026,6 +1031,7 @@ int gravity_models_get_Gs_smg(
     pgf->G4 = Cc/2.;
     pgf->G4_phi = Cprime/2.;
     pgf->G4_phiphi = Cprime2/2.;
+    pgf->G4_phiphiphi = beta*Cprime2/2.;
 
   }
 
@@ -1051,6 +1057,9 @@ int gravity_models_get_Gs_smg(
 
     pgf->G3_X = npow*ngpow*pow(X,npow-1)/pow(H0,2*npow);
     pgf->G3_XX = npow*(npow-1.)*ngpow*pow(X,npow-2)/pow(H0,2*npow);
+    /* Avoid zero times a singular power at X = 0 for linear and quadratic G3. */
+    pgf->G3_XXX = (npow == 1. || npow == 2.) ? 0. :
+      npow*(npow-1.)*(npow-2.)*ngpow*pow(X,npow-3.)/pow(H0,2*npow);
 
   }
 
@@ -1657,7 +1666,6 @@ int gravity_models_initial_conditions_smg(
 	    double w0 = pba->parameters_smg[1];
 	    double wa = pba->parameters_smg[2];
 
-	    double w_smg = w0+(1.-a)*wa;
 	    double wi = w0+wa;
 	    double wf = w0;
 	    double rho_smg_today = Omega_const_smg * pow(pba->H0,2);

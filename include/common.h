@@ -15,7 +15,7 @@
 #ifndef __COMMON__
 #define __COMMON__
 
-#define _VERSION_ "v3.4.0"
+#define _VERSION_ "v3.4.5"
 /* hi_class revision appended to the upstream CLASS version. */
 #define _HI_CLASS_REVISION_ "1"
 #define _HI_CLASS_VERSION_ _VERSION_ "." _HI_CLASS_REVISION_
@@ -382,8 +382,9 @@ struct output;
  * list of evolver types for integrating perturbations over time
  */
 enum evolver_type {
-  rk, /* Runge-Kutta integrator */
-  ndf15 /* stiff integrator */
+  rk, /* Runge-Kutta Cash-Karp 5(4) explicit integrator with adaptive steps */
+  ndf15, /* stiff integrator */
+  rkdp45 /* Dormand-Prince 5(4) explicit Runge-Kutta integrator */
 };
 
 /**

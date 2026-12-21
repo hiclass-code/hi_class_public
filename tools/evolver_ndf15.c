@@ -70,6 +70,14 @@
    tiny floor there makes the step-size control demand impossible precision. */
 double evolver_ndf15_abstol = 1e-15;
 
+/* Frees the workspace of evolver_ndf15() on every error return after it is set up */
+int evolver_ndf15_free(void * buffer, struct jacobian * jac, struct numjac_workspace * nj_ws, ErrorMsg error_message){
+  free(buffer);
+  class_call(uninitialize_jacobian(jac),error_message,error_message);
+  class_call(uninitialize_numjac_workspace(nj_ws),error_message,error_message);
+  return _SUCCESS_;
+}
+
 int evolver_ndf15(
           int (*derivs)(double x,double * y,double * dy,
                 void * parameters_and_workspace, ErrorMsg error_message),
@@ -195,10 +203,10 @@ int evolver_ndf15(
   ynew = y_inout-1; /* This way y_inout is always up to date. */
 
   /*Initialize the jacobian:*/
-  class_call(initialize_jacobian(&jac,neq,error_message),error_message,error_message);
+  class_call_except(initialize_jacobian(&jac,neq,error_message),error_message,error_message, free(buffer));
 
   /* Initialize workspace for numjac: */
-  class_call(initialize_numjac_workspace(&nj_ws,neq,error_message),error_message,error_message);
+  class_call_except(initialize_numjac_workspace(&nj_ws,neq,error_message),error_message,error_message, free(buffer);uninitialize_jacobian(&jac));
 
   /* Initialize some method parameters:*/
   for(ii=0;ii<5;ii++){
@@ -235,10 +243,7 @@ int evolver_ndf15(
   htspan = fabs(tfinal-t0);
   for(ii=0;ii<6;ii++) stepstat[ii] = 0;
 
-  class_call_except((*derivs)(t0,y+1,f0+1,parameters_and_workspace_for_derivs,error_message),
-				error_message,
-				error_message,
-			free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+  class_call_except((*derivs)(t0,y+1,f0+1,parameters_and_workspace_for_derivs,error_message),error_message,error_message, evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
   stepstat[2] +=1;
   if ((tfinal-t0)<0.0){
     tdir = -1;
@@ -252,9 +257,9 @@ int evolver_ndf15(
 
   nfenj=0;
   class_call_except(numjac((*derivs),t,y,f0,&jac,&nj_ws,abstol,neq,
-		    &nfenj,parameters_and_workspace_for_derivs,error_message),
-	      error_message,error_message,
-		    free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                    &nfenj,parameters_and_workspace_for_derivs,error_message),
+                    error_message,error_message,
+                    evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
   stepstat[3] += 1;
   stepstat[2] += nfenj;
   Jcurrent = _TRUE_; /* True */
@@ -277,8 +282,8 @@ int evolver_ndf15(
   tdel = (t + tdir*MIN(sqrt(eps)*MAX(fabs(t),fabs(t+h)),absh)) - t;
 
   class_call_except((*derivs)(t+tdel,y+1,tempvec1+1,parameters_and_workspace_for_derivs,error_message),
-	     error_message,error_message,
-		   free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                    error_message,error_message,
+                    evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
   stepstat[2] += 1;
 
   /*I assume that a full jacobi matrix is always calculated in the beginning...*/
@@ -308,10 +313,10 @@ int evolver_ndf15(
   for(ii=1;ii<=neq;ii++) dif[ii][1] = h*f0[ii];
 
   hinvGak = h*invGa[k-1];
-  nconhk = 0; 	/*steps taken with current h and k*/
+  nconhk = 0;     /*steps taken with current h and k*/
   class_call_except(new_linearisation(&jac,hinvGak,neq,error_message),
-	     error_message,error_message,
-		   free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                    error_message,error_message,
+                    evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
   stepstat[4] += 1;
   havrate = _FALSE_; /*false*/
 
@@ -347,8 +352,8 @@ int evolver_ndf15(
       hinvGak = h * invGa[k-1];
       nconhk = 0;
       class_call_except(new_linearisation(&jac,hinvGak,neq,error_message),
-            error_message,error_message,
-            free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                        error_message,error_message,
+                        evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
       stepstat[4] += 1;
       havrate = _FALSE_;
     }
@@ -399,8 +404,8 @@ int evolver_ndf15(
             tempvec1[ii]=(psi[ii]+difkp1[ii]);
           }
           class_call_except((*derivs)(tnew,ynew+1,f0+1,parameters_and_workspace_for_derivs,error_message),
-      		     error_message,error_message,
-      			 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                        error_message,error_message,
+                            evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
           stepstat[2] += 1;
           for(j=1;j<=neq;j++){
             rhs[j] = hinvGak*f0[j]-tempvec1[j];
@@ -409,14 +414,16 @@ int evolver_ndf15(
           /*Solve the linear system A*x=del by using the LU decomposition stored in jac.*/
           if (jac.use_sparse){
             funcreturn = sp_lusolve(jac.Numerical, rhs+1, del+1);
-            class_test(funcreturn == _FAILURE_,error_message,
-            "Failure in sp_lusolve. Possibly singular matrix!");
+            class_test_except(funcreturn == _FAILURE_,error_message,
+                              evolver_ndf15_free(buffer,&jac,&nj_ws,error_message),
+                   "Failure in sp_lusolve. Possibly singular matrix!");
           }
           else{
             eqvec(rhs,del,neq);
             funcreturn = lubksb(jac.LU,neq,jac.luidx,del);
-            class_test(funcreturn == _FAILURE_,error_message,
-            "Failure in lubksb. Possibly singular matrix!");
+            class_test_except(funcreturn == _FAILURE_,error_message,
+                              evolver_ndf15_free(buffer,&jac,&nj_ws,error_message),
+                   "Failure in lubksb. Possibly singular matrix!");
           }
 
           stepstat[5]+=1;
@@ -473,23 +480,22 @@ int evolver_ndf15(
           /*    ! Speed up the iteration by forming new linearization or reducing h. */
           if (Jcurrent==_FALSE_){
             class_call_except((*derivs)(t,y+1,f0+1,parameters_and_workspace_for_derivs,error_message),
-      		       error_message,error_message,
-      				 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
-      	    nfenj=0;
-      	    class_call_except(numjac((*derivs),t,y,f0,&jac,&nj_ws,abstol,neq,
-      			      &nfenj,parameters_and_workspace_for_derivs,error_message),
-      		       error_message,error_message,
-      				 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                              error_message,error_message,
+                              evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
+            nfenj=0;
+            class_call_except(numjac((*derivs),t,y,f0,&jac,&nj_ws,abstol,neq,
+                              &nfenj,parameters_and_workspace_for_derivs,error_message),
+                              error_message,error_message,
+                              evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
             stepstat[3] += 1;
             stepstat[2] += (nfenj + 1);
             Jcurrent = _TRUE_;
           }
           else if (absh <= hmin){
-            class_test_except(absh <= hmin,
-      				   error_message,
-      					 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws),
-      		       "Step size too small: step:%g, minimum:%g, in interval: [%g:%g]\n",
-      		       absh,hmin,t0,tfinal);
+            class_test_except(absh <= hmin, error_message,
+                              evolver_ndf15_free(buffer,&jac,&nj_ws,error_message),
+                              "Step size too small: step:%g, minimum:%g, in interval: [%g:%g]\n",
+                              absh,hmin,t0,tfinal);
           }
           else{
             abshlast = absh;
@@ -502,8 +508,8 @@ int evolver_ndf15(
           }
           /* A new linearisation is needed in both cases */
           class_call_except(new_linearisation(&jac,hinvGak,neq,error_message),
-      		     error_message,error_message,
-      			 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                            error_message,error_message,
+                            evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
           stepstat[4] += 1;
           havrate = _FALSE_;
         }
@@ -519,11 +525,10 @@ int evolver_ndf15(
         /*Step failed */
         stepstat[1]+= 1;
         if (absh <= hmin){
-          class_test_except(absh <= hmin,
-      			   error_message,
-      				 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws),
-      		     "Step size too small: step:%g, minimum:%g, in interval: [%g:%g]\n",
-      		     absh,hmin,t0,tfinal);
+          class_test_except(absh <= hmin, error_message,
+                            evolver_ndf15_free(buffer,&jac,&nj_ws,error_message),
+                            "Step size too small: step:%g, minimum:%g, in interval: [%g:%g]\n",
+                            absh,hmin,t0,tfinal);
         }
         abshlast = absh;
         if (nofailed==_TRUE_){
@@ -554,8 +559,8 @@ int evolver_ndf15(
         hinvGak = h * invGa[k-1];
         nconhk = 0;
         class_call_except(new_linearisation(&jac,hinvGak,neq,error_message),
-      		   error_message,error_message,
-      		 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                          error_message,error_message,
+                          evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
         stepstat[4] += 1;
         havrate = _FALSE_;
       }
@@ -580,16 +585,17 @@ int evolver_ndf15(
     while ((next<tres)&&(tdir * (tnew - t_vec[next]) >= 0.0)){
       /* Do we need to write output? */
       if (tnew==t_vec[next]){
-	class_call_except((*output)(t_vec[next],ynew+1,f0+1,next,parameters_and_workspace_for_derivs,error_message),
-		   error_message,error_message,
-		   free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+        class_call_except((*output)(t_vec[next],ynew+1,f0+1,next,parameters_and_workspace_for_derivs,error_message),
+                          error_message,error_message,
+                          evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
 // MODIFICATION BY LUC
 // All print_variables have been moved to the end of time step
 /*
     if (print_variables != NULL){
-      class_call((*print_variables)(t_vec[next],ynew+1,f0+1,
-                    parameters_and_workspace_for_derivs,error_message),
-             error_message,error_message);
+      class_call_except((*print_variables)(t_vec[next],ynew+1,f0+1,
+                           parameters_and_workspace_for_derivs,error_message),
+                    error_message,error_message,
+                        evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
     }
 */
       }
@@ -597,9 +603,9 @@ int evolver_ndf15(
         /*Interpolate if we have overshot sample values*/
         interp_from_dif(t_vec[next],tnew,ynew,h,dif,k,yinterp,ypinterp,yppinterp,interpidx,neq,2);
 
-      	class_call_except((*output)(t_vec[next],yinterp+1,ypinterp+1,next,parameters_and_workspace_for_derivs,error_message),
-      				error_message,error_message,
-      			  free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+        class_call_except((*output)(t_vec[next],yinterp+1,ypinterp+1,next,parameters_and_workspace_for_derivs,
+                          error_message),error_message,error_message,
+                          evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
 
       }
       next++;
@@ -671,17 +677,17 @@ int evolver_ndf15(
 // MODIFICATION BY LUC
     if (print_variables!=NULL){
       class_call_except((*derivs)(tnew,
-		             ynew+1,
-		             f0+1,
-		             parameters_and_workspace_for_derivs,error_message),
-	               error_message,
-	               error_message,
-							 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                            ynew+1,
+                            f0+1,
+                            parameters_and_workspace_for_derivs,error_message),
+                        error_message,
+                        error_message,
+                        evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
 
         class_call_except((*print_variables)(tnew,ynew+1,f0+1,
-					parameters_and_workspace_for_derivs,error_message),
-		     error_message,error_message,
-			 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                           parameters_and_workspace_for_derivs,error_message),
+                           error_message,error_message,
+                          evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
     }
 // end of modification
 
@@ -690,21 +696,20 @@ int evolver_ndf15(
   /* a last call is compulsory to ensure that all quantitites in
      y,dy,parameters_and_workspace_for_derivs are updated to the
      last point in the covered range */
-  class_call_except(
-	     (*derivs)(tnew,
-		       ynew+1,
-		       f0+1,
-		       parameters_and_workspace_for_derivs,error_message),
-	     error_message,
-	     error_message,
-		 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+  class_call_except((*derivs)(tnew,
+                          ynew+1,
+                          f0+1,
+                          parameters_and_workspace_for_derivs,error_message),
+                    error_message,
+                    error_message,
+                    evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
 
   if (print_variables!=NULL){
     /** If we are printing variables, we must store the final point */
     class_call_except((*print_variables)(tnew,ynew+1,f0+1,
-				  parameters_and_workspace_for_derivs,error_message),
-	       error_message,error_message,
-			 free(buffer);uninitialize_jacobian(&jac);uninitialize_numjac_workspace(&nj_ws));
+                         parameters_and_workspace_for_derivs,error_message),
+                      error_message,error_message,
+                      evolver_ndf15_free(buffer,&jac,&nj_ws,error_message));
   }
 
   if (verbose > 0){
@@ -1150,8 +1155,9 @@ int fzero_Newton(int (*func)(double *x,
     /** Compute F(x): */
     /**printf("x = [%f, %f], delx = [%e, %e]\n",
        x_inout[0],x_inout[1],delx[0],delx[1]);*/
-    class_call(func(x_inout, x_size, param, F0, error_message),
-               error_message, error_message);
+    class_call_except(func(x_inout, x_size, param, F0, error_message),
+                      error_message, error_message,
+                      free(p);free(lu_work);free(indx);free(Fjac[1]);free(Fjac);free(F0);free(delx);free(Fdel));
     /**    printf("F0 = [%f, %f]\n",F0[0],F0[1]);*/
     *fevals = *fevals + 1;
     errf=0.0; //fvec and Jacobian matrix in fjac.
@@ -1178,8 +1184,9 @@ int fzero_Newton(int (*func)(double *x,
 
       /**      printf("x = [%f, %f], delx = [%e, %e]\n",
                x_inout[0],x_inout[1],delx[0],delx[1]);*/
-      class_call(func(x_inout, x_size, param, Fdel, error_message),
-                 error_message, error_message);
+      class_call_except(func(x_inout, x_size, param, Fdel, error_message),
+                        error_message, error_message,
+                        free(p);free(lu_work);free(indx);free(Fjac[1]);free(Fjac);free(F0);free(delx);free(Fdel));
       /**      printf("F = [%f, %f]\n",Fdel[0],Fdel[1]);*/
       for (j=1; j<=x_size; j++)
         Fjac[j][i] = (Fdel[j-1]-F0[j-1])/delx[i-1];
@@ -1190,11 +1197,13 @@ int fzero_Newton(int (*func)(double *x,
     for (i=1; i<=x_size; i++)
       p[i] = -F0[i-1]; //Right-hand side of linear equations.
     funcreturn = ludcmp(Fjac, x_size, indx, &d, lu_work); //Solve linear equations using LU decomposition.
-    class_test(funcreturn == _FAILURE_,error_message,
-               "Failure in ludcmp. Possibly singular matrix!");
+    class_test_except(funcreturn == _FAILURE_,error_message,
+                      free(p);free(lu_work);free(indx);free(Fjac[1]);free(Fjac);free(F0);free(delx);free(Fdel),
+                      "Failure in ludcmp. Possibly singular matrix!");
     funcreturn = lubksb(Fjac, x_size, indx, p);
-    class_test(funcreturn == _FAILURE_,error_message,
-               "Failure in lubksb. Possibly singular matrix!");
+    class_test_except(funcreturn == _FAILURE_,error_message,
+                      free(p);free(lu_work);free(indx);free(Fjac[1]);free(Fjac);free(F0);free(delx);free(Fdel),
+                      "Failure in lubksb. Possibly singular matrix!");
     errx=0.0; //Check root convergence.
     for (i=1; i<=x_size; i++) { //Update solution.
       errx += fabs(p[i]);
@@ -1247,6 +1256,7 @@ int numjac(
   double maxval1,maxval2;
   int colmax,group,row,nz,nz2;
   double Fdiff_absrm,Fdiff_new;
+  int found_rowmax;
   double **dFdy,*fac;
   int *Ap=NULL, *Ai=NULL;
 
@@ -1354,6 +1364,8 @@ int numjac(
       group = jac->col_group[j];
       Fdiff_new = 0.0;
       Fdiff_absrm = 0.0;
+      /* An empty column keeps the Rowmax of the last full jacobian */
+      found_rowmax = (Ap[j+1] == Ap[j]);
       for(i=Ap[j];i<Ap[j+1];i++){
         /* Loop over rows in the sparse matrix */
         row = Ai[i]+1;
@@ -1363,10 +1375,17 @@ int numjac(
         if (fabs(Fdiff_new)>=Fdiff_absrm){
           nj_ws->Rowmax[j+1] = row;
           nj_ws->Difmax[j+1] = Fdiff_new;
+          found_rowmax = _TRUE_;
         }
         /* Assign value to sparse rep of jacobian: */
         jac->xjac[i] = Fdiff_new/nj_ws->del[j+1];
       }
+      /* Every comparison with NaN is false: if the column is NaN in every row, Rowmax is not set,
+         and reading row Rowmax of ydel_Fdel would go out of bounds (row 0 is a NULL pointer) */
+      class_test(found_rowmax == _FALSE_,
+                 error_message,
+                 "column %d of the numerical jacobian is NaN in every row at t=%e: the derivatives are not finite there",
+                 j+1,t);
       /* The maximum numerical value of Fdel in true column j+1*/
       nj_ws->absFdelRm[j+1] = fabs(nj_ws->ydel_Fdel[nj_ws->Rowmax[j+1]][group+1]);
     }
@@ -1376,6 +1395,7 @@ int numjac(
     for(j=1;j<=neq;j++){
       Fdiff_new = 0.0;
       Fdiff_absrm = 0.0;
+      found_rowmax = _FALSE_;
       for(i=1;i<=neq;i++){
         Fdiff_absrm = MAX(fabs(Fdiff_new),Fdiff_absrm);
         Fdiff_new = nj_ws->ydel_Fdel[i][j] - fval[i];
@@ -1385,8 +1405,14 @@ int numjac(
           /* Found new max location in column */
           nj_ws->Rowmax[j] = i;
           nj_ws->Difmax[j] = fabs(Fdiff_new);
+          found_rowmax = _TRUE_;
         }
       }
+      /* As in the sparse case: a column that is NaN in every row has no Rowmax */
+      class_test(found_rowmax == _FALSE_,
+                 error_message,
+                 "column %d of the numerical jacobian is NaN in every row at t=%e: the derivatives are not finite there",
+                 j,t);
       nj_ws->absFdelRm[j] = fabs(nj_ws->ydel_Fdel[nj_ws->Rowmax[j]][j]);
     }
   }

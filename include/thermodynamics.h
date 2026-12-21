@@ -4,8 +4,6 @@
 #define __THERMODYNAMICS__
 
 #include "background.h"
-#include "evolver_ndf15.h"
-#include "evolver_rkck.h"
 #include "wrap_hyrec.h"
 #include "wrap_recfast.h"
 #include "injection.h"
@@ -14,10 +12,7 @@
  * List of possible recombination algorithms.
  */
 
-enum recombination_algorithm {
-                              recfast,
-                              hyrec
-};
+enum recombination_algorithm {recfast, hyrec};
 
 /**
  * List of possible reionization schemes.
@@ -329,6 +324,9 @@ struct thermodynamics
   short thermodynamics_verbose; /**< flag regulating the amount of information sent to standard output (none if set to zero) */
   short hyrec_verbose; /**< flag regulating the amount of information sent to standard output from hyrec (none if set to zero) */
 
+  int number_of_titles; /**< who many entries are written in the title string in thermodynamics_output_titles() */
+  int data_size; /**< size of the vector returned by thermodynamics_output_data() */
+
   ErrorMsg error_message; /**< zone for writing error messages */
 
   short is_allocated; /**< flag is set to true if allocated */
@@ -517,6 +515,16 @@ extern "C" {
                           double * pvecback,
                           double * pvecthermo);
 
+  // autowrapper: moved here to expose as external function
+  int thermodynamics_output_titles(struct background * pba,
+                                   struct thermodynamics *pth,
+                                   char titles[_MAXTITLESTRINGLENGTH_]);
+
+  // autowrapper: moved here to expose as external function
+  int thermodynamics_output_data(struct background * pba,
+                                 struct thermodynamics *pth,
+                                 double *data);
+
   int thermodynamics_init(struct precision * ppr,
                           struct background * pba,
                           struct thermodynamics * pth);
@@ -569,6 +577,16 @@ extern "C" {
                                     struct thermodynamics* pth);
 
   int thermodynamics_workspace_free(struct thermodynamics* pth, struct thermo_workspace * ptw);
+
+  int thermodynamics_free_after_error(struct thermodynamics * pth,
+                                      struct thermo_workspace * ptw,
+                                      double * pvecback,
+                                      int free_injection);
+
+  int thermodynamics_solve_free(struct thermodynamics * pth,
+                                double * interval_limit,
+                                double * mz_output,
+                                struct thermo_workspace * ptw);
 
   int thermodynamics_vector_init(struct precision * ppr,
                                  struct background * pba,
@@ -651,15 +669,6 @@ extern "C" {
                                   struct thermodynamics *pth,
                                   struct thermo_workspace * ptw
                                   );
-
-  int thermodynamics_output_titles(struct background * pba,
-                                   struct thermodynamics *pth,
-                                   char titles[_MAXTITLESTRINGLENGTH_]);
-
-  int thermodynamics_output_data(struct background * pba,
-                                 struct thermodynamics *pth,
-                                 int number_of_titles,
-                                 double *data);
 
   int thermodynamics_calculate_idm_and_idr_quantities(struct precision * ppr,
                                                       struct background * pba,

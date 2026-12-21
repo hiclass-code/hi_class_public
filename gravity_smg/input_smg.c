@@ -35,33 +35,13 @@ int input_warnings_smg(
                        int input_verbose
                        ) {
 
-  /* Here we put a warning as we want to encourage hi_class users to get
-  h_prime from the trace of the Einstein ij equation than from the Einstein 00
-  equation. This is because the Einstein 00 equation has a gauge dependent
-  singularity that can be removed using the trace of the Einstein ij equation.
-  */
   if (input_verbose > 10) {
     if (ppt->get_h_from_trace == _FALSE_) {
-      printf("\n");
-      printf("WARNING: you set get_h_from_trace to False.\n");
-      printf("While this is still accepted in hi_class, it can cause gauge dependent\n");
-      printf("singularities if your model crosses alphaB=2. For this reason in\n");
-      printf("future versions of the code this option will be removed and the\n");
-      printf("Einstein 00 equation will be used only to set the initial conditions\n");
-      printf("for h_prime and as a test to check that it is satisfied during the evolution.\n");
-      printf("On the other hand this is a safe choice if you want very large k modes\n");
-      printf("(typically k>10 Mpc^-1), where the constraint and the dynamical equations\n");
-      printf("disagree by a non negligible amount in some of the models studied.\n");
-      printf("\n");
+      printf("Using Einstein 00 to reconstruct h' unless alpha_B reaches or crosses 2.\n");
     }
-    else if (ppt->get_h_from_trace == _TRUE_) {
-      printf("\n");
-      printf("WARNING: you set get_h_from_trace to True.\n");
-      printf("While this will be the default option in future versions of hi_class it might\n");
-      printf("be safer to set get_h_from_trace to False if you want very large k modes\n");
-      printf("(typically k>10 Mpc^-1). In this regime the constraint and the dynamical \n");
-      printf("equations disagree by a non negligible amount some of the models studied.\n");
-      printf("\n");
+    else {
+      printf("WARNING: With get_h_from_trace = yes, check the Einstein 00 residual "
+             "at very large k (typically k > 10 Mpc^-1).\n");
     }
   }
 
@@ -88,12 +68,9 @@ int input_read_parameters_smg(
                               ) {
 
   int flag1, flag2, flag3;
-  double param1, param2;
+  double param2;
   int param3;
-  int entries_read;
-  int int1, n;
   char string1[_ARGUMENT_LENGTH_MAX_];
-  char string2[_ARGUMENT_LENGTH_MAX_];
 
   pba->has_smg = _TRUE_;  //default is _FALSE_
 
@@ -126,11 +103,22 @@ int input_read_parameters_smg(
     }
   }
 
-  class_call(parser_read_string(pfc, "use_pert_var_deltaphi_smg", &string1, &flag1, errmsg),
+  if (ppt->method_qs_smg == automatic ||
+      ppt->method_qs_smg == fully_dynamic_debug ||
+      ppt->method_qs_smg == quasi_static_debug) {
+    class_test(ppr->n_min_qs_smg < 2 || ppr->n_max_qs_smg < ppr->n_min_qs_smg,
+               errmsg,
+               "QS sampling requires 2 <= n_min_qs_smg <= n_max_qs_smg (got %d and %d). "
+               "Use integers without scientific notation, e.g. 100 and 10000.",
+               ppr->n_min_qs_smg, ppr->n_max_qs_smg);
+  }
+
+  int has_deltaphi_option;
+  class_call(parser_read_string(pfc, "use_pert_var_deltaphi_smg", &string1, &has_deltaphi_option, errmsg),
              errmsg,
              errmsg);
 
-  if (flag1 == _TRUE_){
+  if (has_deltaphi_option == _TRUE_){
     if((strstr(string1,"y") != NULL) || (strstr(string1,"Y") != NULL)){
       ppt->use_pert_var_deltaphi_smg = _TRUE_;
     }
@@ -177,7 +165,17 @@ int input_read_parameters_smg(
 
   if(pba->field_evolution_smg == _TRUE_){
 
-    //TODO: include generic stuff for covariant theories
+    /* V_x = -delta_phi/phi' is singular at tracker turning points. */
+    if (!has_deltaphi_option && pba->gravity_model_smg == quintessence_tracker)
+      ppt->use_pert_var_deltaphi_smg = _TRUE_;
+
+    class_test(ppt->use_pert_var_deltaphi_smg &&
+               (ppt->method_qs_smg == automatic ||
+                ppt->method_qs_smg == quasi_static ||
+                ppt->method_qs_smg == quasi_static_debug),
+               errmsg,
+               "The quasi-static approximation is unavailable for delta_phi "
+               "(use_pert_var_deltaphi_smg = yes). Set method_qs_smg = fully_dynamic.");
 
   }
   else {
@@ -249,26 +247,28 @@ int input_read_parameters_smg(
 	         errmsg,
 	         errmsg);
 
-  if (strcmp(string1,"single_clock") == 0) {
-    ppt->pert_initial_conditions_smg = single_clock;
+  if (flag1 == _TRUE_) {
+    if (strcmp(string1,"single_clock") == 0) {
+      ppt->pert_initial_conditions_smg = single_clock;
+    }
+    else if (strcmp(string1,"gravitating_attr") == 0) {
+      ppt->pert_initial_conditions_smg = gravitating_attr;
+    }
+    else if (strcmp(string1,"zero") == 0) {
+      ppt->pert_initial_conditions_smg = zero;
+    }
+    else if (strcmp(string1,"kin_only") == 0) {
+      ppt->pert_initial_conditions_smg = kin_only;
+    }
+    else if (strcmp(string1,"ext_field_attr") == 0) {
+      ppt->pert_initial_conditions_smg = ext_field_attr;
+    }
+    else {
+      class_stop(errmsg,
+                 "Unknown value '%s' for pert_initial_conditions_smg. Expected single_clock, gravitating_attr, zero, kin_only or ext_field_attr.",
+                 string1);
+    }
   }
-  else if (strcmp(string1,"gravitating_attr") == 0) {
-    ppt->pert_initial_conditions_smg = gravitating_attr;
-  }
-  else if (strcmp(string1,"zero") == 0) {
-    ppt->pert_initial_conditions_smg = zero;
-  }
-  else if (strcmp(string1,"kin_only") == 0) {
-    ppt->pert_initial_conditions_smg = kin_only;
-  }
-  else if (strcmp(string1,"ext_field_attr") == 0 ){//this is the default
-    ppt->pert_initial_conditions_smg = ext_field_attr;
-  }
-
-  // else {
-  //   if (ppt->perturbations_verbose > 1)
-  //     printf(" Initial conditions for Modified gravity perturbations not specified, using default \n");
-  // }
 
   /** re-assign shooting parameter (for no-tuning debug mode) */
   if (pba->Omega_smg_debug == 0)

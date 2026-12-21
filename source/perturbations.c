@@ -1,3 +1,22 @@
+/* ===================================================================== */
+/* This is CLASS, the Cosmic Linear Anisotropy Solving System            */
+/* Copyright (C) 2026  Julien Lesgourgues, Thomas Tram, Nils Schoeneberg */
+/*                                                                       */
+/*  This library is free software; you can redistribute it and/or        */
+/*  modify it under the terms of the GNU Lesser General Public           */
+/*  License as published by the Free Software Foundation; either         */
+/*  version 3 of the License, or (at your option) any later version.     */
+/*                                                                       */
+/*  This library is distributed in the hope that it will be useful,      */
+/*  but WITHOUT ANY WARRANTY; without even the implied warranty of       */
+/*  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU    */
+/*  Lesser General Public License for more details.                      */
+/*                                                                       */
+/*  You should have received a copy of the GNU Lesser General Public     */
+/*  License along with this library;                                     */
+/*  if not, see <https://www.gnu.org/licenses/>.                         */
+/* ===================================================================== */
+
 /** @file perturbations.c Documented perturbation module
  *
  * Julien Lesgourgues, 23.09.2010
@@ -231,418 +250,171 @@ int perturbations_sources_at_k_and_z(
 }
 
 /**
- * Function called by the output module or the wrappers, which returns
- * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
- * densities ('dTk') and velocities ('vTk') at a given conformal time
- * tau corresponding to the input redshift z.
+ * Fill array of strings with the name of the requested 'mTk, vTk' functions
+ * (transfer functions as a function of wavenumber for fixed times, using class format).
  *
- * @param pba              Input: pointer to background structure
- * @param ppt              Input: pointer to perturbation structure
- * @param output_format    Input: choice of ordering and normalisation for the output quantities
- * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
- * @param z                Input: redshift
- * @param number_of_titles Input: number of requested source functions (found in perturbations_output_titles)
- * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
+ * @param pba           Input: pointer to the background structure
+ * @param ppt           Input: pointer to the perturbation structure
+ * @param index_md      Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param titles        Output: name strings
  * @return the error status
  */
 
-int perturbations_output_data_at_z(
-                                   struct background * pba,
-                                   struct perturbations * ppt,
-                                   enum file_format output_format,
-                                   int index_md,
-                                   double z,
-                                   int number_of_titles,
-                                   double *data
-                                   ) {
+int perturbations_output_titles_class_format(
+                                             struct background *pba,
+                                             struct perturbations *ppt,
+                                             int index_md,
+                                             char titles[_MAXTITLESTRINGLENGTH_]
+                                             ){
 
-  double * tkfull=NULL;  /* array with argument tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp] */
-
-  double * pvecsources;
-
-  double tau;
-
-  int index_ic;
-  int index_k;
-  int index_tp;
-
-  /** - allocate tkfull */
-
-  if (ppt->k_size[index_md]*ppt->ic_size[index_md]*ppt->tp_size[index_md] > 0) {
-    class_alloc(tkfull,
-                ppt->k_size[index_md]*ppt->ic_size[index_md]*ppt->tp_size[index_md]*sizeof(double),
-                ppt->error_message);
-  }
-
-  /** - compute \f$T_i(k)\f$ for each k (if several ic's, compute it
-        for each ic; if z_pk = 0, this is done by directly reading
-        inside the pre-computed table; if not, this is done by
-        interpolating the table at the correct value of tau. */
-
-  /* if z_pk = 0, no interpolation needed */
-  if (z == 0.) {
-
-    for (index_k=0; index_k<ppt->k_size[index_md]; index_k++) {
-      for (index_tp=0; index_tp<ppt->tp_size[index_md]; index_tp++) {
-        for (index_ic=0; index_ic<ppt->ic_size[index_md]; index_ic++) {
-          tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp]
-            = ppt->sources[index_md][index_ic * ppt->tp_size[index_md] + index_tp][(ppt->tau_size-1) * ppt->k_size[index_md] + index_k];
-        }
-      }
-    }
-  }
-
-  /* if 0 <= z_pk <= z_max_pk, interpolation needed, */
-  else {
-
-    /* check the time corresponding to the highest redshift requested in output plus one */
-    class_call(background_tau_of_z(pba,
-                                   z,
-                                   &tau),
-               pba->error_message,
-               ppt->error_message);
-
-    class_test(log(tau) < ppt->ln_tau[0],
-               "Asking sources at a z bigger than z_max_pk, something probably went wrong",
-               ppt->error_message);
-
-    class_alloc(pvecsources,
-                ppt->k_size[index_md]*sizeof(double),
-                ppt->error_message);
-
-    for (index_tp=0; index_tp<ppt->tp_size[index_md]; index_tp++) {
-      for (index_ic=0; index_ic<ppt->ic_size[index_md]; index_ic++) {
-        class_call(perturbations_sources_at_tau(ppt,
-                                                index_md,
-                                                index_ic,
-                                                index_tp,
-                                                tau,
-                                                pvecsources),
-                   ppt->error_message,
-                   ppt->error_message);
-        for (index_k=0; index_k<ppt->k_size[index_md]; index_k++) {
-
-          tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp] =
-            pvecsources[index_k];
-        }
-      }
-    }
-    free(pvecsources);
-  }
-
-  /** - store data */
-
-  class_call(perturbations_output_data(pba,ppt,output_format,index_md,tkfull,number_of_titles,data),
+  class_call(perturbations_output_titles(pba,ppt,class_format,index_md,titles),
              ppt->error_message,
              ppt->error_message);
-
-  /** - free tkfull */
-  // condition necessary because the size could be zero (if ppt->tp_size is zero)
-  if (tkfull != NULL)
-    free(tkfull);
-
-  return _SUCCESS_;
-}
-
-/**
- * Function called by the output module or the wrappers, which returns
- * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
- * densities ('dTk') and velocities ('vTk') at a given conformal time
- * tau corresponding to index index_tau in pre-computed table.
- *
- * @param pba              Input: pointer to background structure
- * @param ppt              Input: pointer to perturbation structure
- * @param output_format    Input: choice of ordering and normalisation for the output quantities
- * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
- * @param index_tau        Input: index pre-computed table ppt->ln_tau[index_tau]
- * @param number_of_titles Input: number of requested source functions (found in perturbations_output_titles)
- * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
- * @return the error status
- */
-
-int perturbations_output_data_at_index_tau(
-                                           struct background * pba,
-                                           struct perturbations * ppt,
-                                           enum file_format output_format,
-                                           int index_md,
-                                           int index_tau,
-                                           int number_of_titles,
-                                           double *data
-                                           ) {
-
-  double * tkfull=NULL;  /* array with argument tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp] */
-
-  //  int index_md = ppt->index_md_scalars;
-  int index_ic;
-  int index_k;
-  int index_tp;
-
-  class_test((index_tau < 0) || (index_tau >= ppt->ln_tau_size),
-             ppt->error_message,
-             "index_tau outside of array range");
-
-  /** - allocate and fill tkfull */
-
-  if (ppt->k_size[index_md]*ppt->ic_size[index_md]*ppt->tp_size[index_md] > 0) {
-    class_alloc(tkfull,
-                ppt->k_size[index_md]*ppt->ic_size[index_md]*ppt->tp_size[index_md]*sizeof(double),
-                ppt->error_message);
-  }
-
-  for (index_k=0; index_k<ppt->k_size[index_md]; index_k++) {
-    for (index_tp=0; index_tp<ppt->tp_size[index_md]; index_tp++) {
-      for (index_ic=0; index_ic<ppt->ic_size[index_md]; index_ic++) {
-        tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp]
-          = ppt->late_sources[index_md][index_ic * ppt->tp_size[index_md] + index_tp][index_tau * ppt->k_size[index_md] + index_k];
-      }
-    }
-  }
-
-  /** - store data */
-
-  class_call(perturbations_output_data(pba,ppt,output_format,index_md,tkfull,number_of_titles,data),
-             ppt->error_message,
-             ppt->error_message);
-
-  /** - free tkfull */
-  // condition necessary because the size could be zero (if ppt->tp_size is zero)
-  if (tkfull != NULL)
-    free(tkfull);
-
-  return _SUCCESS_;
-}
-
-/**
- * Function called by the output module or the wrappers, which returns
- * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
- * densities ('dTk') and velocities ('vTk') in the correct order
- * (matching that in perturbations_output_titles), given a vector
- * containing the corresponding scalar source functions at a given
- * time.
- *
- * @param pba              Input: pointer to background structure
- * @param ppt              Input: pointer to perturbation structure
- * @param output_format    Input: choice of ordering and normalisation for the output quantities
- * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
- * @param tkfull           Input: vector of scalar sources at given time, tk[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp]
- * @param number_of_titles Input: number of requested source functions (found in perturbations_output_titles)
- * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
- * @return the error status
- */
-
-int perturbations_output_data(
-                              struct background * pba,
-                              struct perturbations * ppt,
-                              enum file_format output_format,
-                              int index_md,
-                              double * tkfull,
-                              int number_of_titles,
-                              double *data
-                              ) {
-
-  int n_ncdm;
-  double k, k_over_h, k2;
-  double *tk;
-  double *dataptr;
-  int index_ic;
-  int index_k;
-  int storeidx;
-
-  /** - store data */
-
-  for (index_ic = 0; index_ic < ppt->ic_size[index_md]; index_ic++) {
-
-    for (index_k=0; index_k<ppt->k_size[index_md]; index_k++) {
-
-      storeidx = 0;
-      dataptr = data+index_ic*(ppt->k_size[index_md]*number_of_titles)+index_k*number_of_titles;
-      tk = &(tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md]]);
-      k = ppt->k[index_md][index_k];
-      k2 = k*k;
-      k_over_h = k/pba->h;
-
-      class_store_double(dataptr, k_over_h, _TRUE_,storeidx);
-
-      if (_scalars_) {
-        /* indices for species associated with a velocity transfer function in Fourier space */
-
-        if (output_format == class_format) {
-
-          if (ppt->has_density_transfers == _TRUE_) {
-            class_store_double(dataptr,tk[ppt->index_tp_delta_g],ppt->has_source_delta_g,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_b],ppt->has_source_delta_b,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_cdm],ppt->has_source_delta_cdm,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_idm],ppt->has_source_delta_idm,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_fld],ppt->has_source_delta_fld,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_ur],ppt->has_source_delta_ur,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_idr],ppt->has_source_delta_idr,storeidx);
-            if (pba->has_ncdm == _TRUE_){
-              for (n_ncdm = 0; n_ncdm < pba->N_ncdm; n_ncdm++){
-                class_store_double(dataptr,tk[ppt->index_tp_delta_ncdm1+n_ncdm],ppt->has_source_delta_ncdm,storeidx);
-              }
-            }
-            class_store_double(dataptr,tk[ppt->index_tp_delta_dcdm],ppt->has_source_delta_dcdm,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_dr],ppt->has_source_delta_dr,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_scf],ppt->has_source_delta_scf,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_m],ppt->has_source_delta_m,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_delta_tot],ppt->has_source_delta_tot,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_phi],ppt->has_source_phi,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_psi],ppt->has_source_psi,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_phi_prime],ppt->has_source_phi_prime,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_h],ppt->has_source_h,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_h_prime],ppt->has_source_h_prime,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_eta],ppt->has_source_eta,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_eta_prime],ppt->has_source_eta_prime,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_H_T_Nb_prime],ppt->has_source_H_T_Nb_prime,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_k2gamma_Nb],ppt->has_source_k2gamma_Nb,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_x_smg],ppt->has_source_x_smg,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_x_prime_smg],ppt->has_source_x_prime_smg,storeidx);
-          }
-          if (ppt->has_velocity_transfers == _TRUE_) {
-
-            class_store_double(dataptr,tk[ppt->index_tp_theta_g],ppt->has_source_theta_g,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_b],ppt->has_source_theta_b,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_cdm],ppt->has_source_theta_cdm,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_idm],ppt->has_source_theta_idm,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_fld],ppt->has_source_theta_fld,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_ur],ppt->has_source_theta_ur,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_idr],ppt->has_source_theta_idr,storeidx);
-            if (pba->has_ncdm == _TRUE_){
-              for (n_ncdm = 0; n_ncdm < pba->N_ncdm; n_ncdm++){
-                class_store_double(dataptr,tk[ppt->index_tp_theta_ncdm1+n_ncdm],ppt->has_source_theta_ncdm,storeidx);
-              }
-            }
-            class_store_double(dataptr,tk[ppt->index_tp_theta_dcdm],ppt->has_source_theta_dcdm,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_dr],ppt->has_source_theta_dr,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_scf],ppt->has_source_theta_scf,storeidx);
-            class_store_double(dataptr,tk[ppt->index_tp_theta_tot],ppt->has_source_theta_tot,storeidx);
-          }
-        }
-        else if (output_format == camb_format) {
-
-          /* rescale and reorder the matter transfer functions following the CMBFAST/CAMB convention */
-          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_cdm]/k2,ppt->has_source_delta_cdm,storeidx,0.0);
-          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_b]/k2,ppt->has_source_delta_b,storeidx,0.0);
-          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_g]/k2,ppt->has_source_delta_g,storeidx,0.0);
-          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_ur]/k2,ppt->has_source_delta_ur,storeidx,0.0);
-          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_ncdm1]/k2,ppt->has_source_delta_ncdm,storeidx,0.0);
-          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_tot]/k2,_TRUE_,storeidx,0.0);
-        }
-      }
-
-      if (_vectors_) {
-        if (ppt->has_vector_velocity_transfers == _TRUE_) {
-          class_store_double(dataptr,tk[ppt->index_tp_V],_TRUE_,storeidx);
-          class_store_double(dataptr,tk[ppt->index_tp_vector_theta_g],ppt->has_source_vector_theta_g,storeidx);
-          class_store_double(dataptr,tk[ppt->index_tp_vector_theta_b],ppt->has_source_vector_theta_b,storeidx);
-          class_store_double(dataptr,tk[ppt->index_tp_vector_theta_ur],ppt->has_source_vector_theta_ur,storeidx);
-        }
-      }
-
-    }
-  }
 
   return _SUCCESS_;
 }
 
 /**
  * Fill array of strings with the name of the requested 'mTk, vTk' functions
- * (transfer functions as a function of wavenumber for fixed times).
+ * (transfer functions as a function of wavenumber for fixed times, using camb format).
  *
  * @param pba           Input: pointer to the background structure
  * @param ppt           Input: pointer to the perturbation structure
- * @param output_format Input: flag for the format
  * @param index_md      Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
  * @param titles        Output: name strings
  * @return the error status
  */
 
-int perturbations_output_titles(
-                                struct background *pba,
-                                struct perturbations *ppt,
-                                enum file_format output_format,
-                                int index_md,
-                                char titles[_MAXTITLESTRINGLENGTH_]
-                                ){
-  int n_ncdm;
-  char tmp[40];
+int perturbations_output_titles_camb_format(
+                                            struct background *pba,
+                                            struct perturbations *ppt,
+                                            int index_md,
+                                            char titles[_MAXTITLESTRINGLENGTH_]
+                                            ){
 
-  class_store_columntitle(titles,"k (h/Mpc)",_TRUE_);
-
-  if (_scalars_) {
-    if (output_format == class_format) {
-      if (ppt->has_density_transfers == _TRUE_) {
-        class_store_columntitle(titles,"d_g",_TRUE_);
-        class_store_columntitle(titles,"d_b",_TRUE_);
-        class_store_columntitle(titles,"d_cdm",pba->has_cdm);
-        class_store_columntitle(titles,"d_idm",pba->has_idm);
-        class_store_columntitle(titles,"d_fld",pba->has_fld);
-        class_store_columntitle(titles,"d_ur",pba->has_ur);
-        class_store_columntitle(titles,"d_idr",pba->has_idr);
-        if (pba->has_ncdm == _TRUE_) {
-          for (n_ncdm=0; n_ncdm < pba->N_ncdm; n_ncdm++) {
-            class_sprintf(tmp,"d_ncdm[%d]",n_ncdm);
-            class_store_columntitle(titles,tmp,_TRUE_);
-          }
-        }
-        class_store_columntitle(titles,"d_dcdm",pba->has_dcdm);
-        class_store_columntitle(titles,"d_dr",pba->has_dr);
-        class_store_columntitle(titles,"d_scf",pba->has_scf);
-        class_store_columntitle(titles,"d_m",ppt->has_source_delta_m);
-        class_store_columntitle(titles,"d_tot",ppt->has_source_delta_tot);
-        class_store_columntitle(titles,"phi",ppt->has_source_phi);
-        class_store_columntitle(titles,"psi",ppt->has_source_psi);
-        class_store_columntitle(titles,"phi_prime",ppt->has_source_phi_prime);
-        class_store_columntitle(titles,"h",ppt->has_source_h);
-        class_store_columntitle(titles,"h_prime",ppt->has_source_h_prime);
-        class_store_columntitle(titles,"eta",ppt->has_source_eta);
-        class_store_columntitle(titles,"eta_prime",ppt->has_source_eta_prime);
-        class_store_columntitle(titles,"H_T_Nb_prime",ppt->has_source_H_T_Nb_prime);
-        class_store_columntitle(titles,"k2gamma_Nb",ppt->has_source_k2gamma_Nb);
-        class_store_columntitle(titles,"x_smg",ppt->has_source_x_smg);
-        class_store_columntitle(titles,"x_prime_smg",ppt->has_source_x_prime_smg);
-      }
-      if (ppt->has_velocity_transfers == _TRUE_) {
-        class_store_columntitle(titles,"t_g",_TRUE_);
-        class_store_columntitle(titles,"t_b",_TRUE_);
-        class_store_columntitle(titles,"t_cdm",((pba->has_cdm == _TRUE_) && (ppt->gauge != synchronous)));
-        class_store_columntitle(titles,"t_idm",pba->has_idm);
-        class_store_columntitle(titles,"t_fld",pba->has_fld);
-        class_store_columntitle(titles,"t_ur",pba->has_ur);
-        class_store_columntitle(titles,"t_idr",pba->has_idr);
-        if (pba->has_ncdm == _TRUE_) {
-          for (n_ncdm=0; n_ncdm < pba->N_ncdm; n_ncdm++) {
-            class_sprintf(tmp,"t_ncdm[%d]",n_ncdm);
-            class_store_columntitle(titles,tmp,_TRUE_);
-          }
-        }
-        class_store_columntitle(titles,"t_dcdm",pba->has_dcdm);
-        class_store_columntitle(titles,"t_dr",pba->has_dr);
-        class_store_columntitle(titles,"t_scf",pba->has_scf);
-        class_store_columntitle(titles,"t_tot",_TRUE_);
-      }
-    }
-    else if (output_format == camb_format) {
-      class_store_columntitle(titles,"k (h/Mpc)",_TRUE_);
-      class_store_columntitle(titles,"-T_cdm/k2",_TRUE_);
-      class_store_columntitle(titles,"-T_b/k2",_TRUE_);
-      class_store_columntitle(titles,"-T_g/k2",_TRUE_);
-      class_store_columntitle(titles,"-T_ur/k2",_TRUE_);
-      class_store_columntitle(titles,"-T_ncdm/k2",_TRUE_);
-      class_store_columntitle(titles,"-T_tot/k2",_TRUE_);
-    }
-  }
-
-  if (_vectors_) {
-    if (ppt->has_vector_velocity_transfers == _TRUE_) {
-      class_store_columntitle(titles,"V (metric)",_TRUE_);
-      class_store_columntitle(titles,"t_g",ppt->has_source_vector_theta_g);
-      class_store_columntitle(titles,"t_b",ppt->has_source_vector_theta_b);
-      class_store_columntitle(titles,"t_ur",ppt->has_source_vector_theta_ur);
-    }
-  }
+  class_call(perturbations_output_titles(pba,ppt,camb_format,index_md,titles),
+             ppt->error_message,
+             ppt->error_message);
 
   return _SUCCESS_;
+}
+
+/**
+ * Function called by the output module or the wrappers, which returns
+ * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
+ * densities ('dTk') and velocities ('vTk') at a given conformal time
+ * tau corresponding to index index_tau in pre-computed table, using class format.
+ *
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param index_tau        Input: index pre-computed table ppt->ln_tau[index_tau]
+ * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
+ * @return the error status
+ */
+
+int perturbations_output_data_at_index_tau_class_format(
+                                                        struct background * pba,
+                                                        struct perturbations * ppt,
+                                                        int index_md,
+                                                        int index_tau,
+                                                        double *data
+                                                        ) {
+
+  class_call(perturbations_output_data_at_index_tau(pba,ppt,class_format,index_md,index_tau,ppt->number_of_titles_class_format[index_md],data),
+             ppt->error_message,
+             ppt->error_message);
+
+  return _SUCCESS_;
+}
+
+/**
+ * Function called by the output module or the wrappers, which returns
+ * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
+ * densities ('dTk') and velocities ('vTk') at a given conformal time
+ * tau corresponding to index index_tau in pre-computed table, using camb format.
+ *
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param index_tau        Input: index pre-computed table ppt->ln_tau[index_tau]
+ * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
+ * @return the error status
+ */
+
+int perturbations_output_data_at_index_tau_camb_format(
+                                                       struct background * pba,
+                                                       struct perturbations * ppt,
+                                                       int index_md,
+                                                       int index_tau,
+                                                       double *data
+                                                       ) {
+
+  class_call(perturbations_output_data_at_index_tau(pba,ppt,camb_format,index_md,index_tau,ppt->number_of_titles_camb_format[index_md],data),
+             ppt->error_message,
+             ppt->error_message);
+
+  return _SUCCESS_;
+}
+
+/**
+ * Function called by the output module or the wrappers, which returns
+ * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
+ * densities ('dTk') and velocities ('vTk') at a given conformal time
+ * tau corresponding to the input redshift z, using class format.
+ *
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param z                Input: redshift
+ * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
+ * @return the error status
+ */
+
+int perturbations_output_data_at_z_class_format(
+                                                struct background * pba,
+                                                struct perturbations * ppt,
+                                                int index_md,
+                                                double z,
+                                                double *data
+                                                ) {
+
+  class_call(perturbations_output_data_at_z(pba,ppt,class_format,index_md,z,ppt->number_of_titles_class_format[index_md],data),
+             ppt->error_message,
+             ppt->error_message);
+
+  return _SUCCESS_;
+
+}
+
+/**
+ * Function called by the output module or the wrappers, which returns
+ * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
+ * densities ('dTk') and velocities ('vTk') at a given conformal time
+ * tau corresponding to the input redshift z, using camb format.
+ *
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param z                Input: redshift
+ * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
+ * @return the error status
+ */
+
+int perturbations_output_data_at_z_camb_format(
+                                                struct background * pba,
+                                                struct perturbations * ppt,
+                                                int index_md,
+                                                double z,
+                                                double *data
+                                                ) {
+
+  class_call(perturbations_output_data_at_z(pba,ppt,camb_format,index_md,z,ppt->number_of_titles_camb_format[index_md],data),
+             ppt->error_message,
+             ppt->error_message);
+
+  return _SUCCESS_;
+
 }
 
 /**
@@ -669,7 +441,7 @@ int perturbations_output_firstline_and_ic_suffix(
   first_line[0]='\0';
   ic_suffix[0]='\0';
 
-  if (_scalars_) {
+    if (_scalars_) {
     if ((ppt->has_ad == _TRUE_) && (index_ic == ppt->index_ic_ad)) {
       strcpy(ic_suffix,"ad");
       strcpy(first_line,"for adiabatic (AD) mode (normalized to initial curvature=1) ");
@@ -1020,6 +792,14 @@ int perturbations_init(
              ppt->error_message,
              ppt->error_message);
 
+  /* Build the read-only QS table before workers start. */
+  ppt->qs_table_smg = NULL;
+  if (pba->has_smg) {
+    class_call_except(perturbations_qs_table_init_smg(pba, ppt),
+                      ppt->error_message, ppt->error_message,
+                      perturbations_free_noinput(ppt));
+  }
+
   /* Setup task system */
   class_setup_parallel();
   /** - loop over modes (scalar, tensors, etc). For each mode: */
@@ -1060,16 +840,17 @@ int perturbations_init(
                      ppt->error_message,
                      ppt->error_message);
 
-          class_call(perturbations_solve(ppr,
-                                         pba,
-                                         pth,
-                                         ppt,
-                                         index_md,
-                                         index_ic,
-                                         index_k,
-                                         &pw),
-                     ppt->error_message,
-                     ppt->error_message);
+          class_call_except(perturbations_solve(ppr,
+                                                pba,
+                                                pth,
+                                                ppt,
+                                                index_md,
+                                                index_ic,
+                                                index_k,
+                                                &pw),
+                            ppt->error_message,
+                            ppt->error_message,
+                            perturbations_workspace_free(ppt,index_md,&pw));
 
           class_call(perturbations_workspace_free(ppt,index_md,&pw),
                      ppt->error_message,
@@ -1084,7 +865,12 @@ int perturbations_init(
 
   } /* end loop over modes */
 
-  class_finish_parallel();
+  /* if a wavenumber failed, free the tables: ppt->is_allocated is still false, so the caller will not */
+  class_finish_parallel_except(free(ppt->qs_table_smg);
+                               ppt->qs_table_smg = NULL;
+                               perturbations_free_noinput(ppt));
+  free(ppt->qs_table_smg);
+  ppt->qs_table_smg = NULL;
 
 
   /** - spline the source array with respect to the time variable */
@@ -1118,7 +904,7 @@ int perturbations_init(
 
     } /* end of loop over mode */
 
-    class_finish_parallel();
+    class_finish_parallel_except(perturbations_free_noinput(ppt));
   }
 
   ppt->is_allocated = _TRUE_;
@@ -1159,10 +945,29 @@ int perturbations_free(
                        struct perturbations * ppt
                        ) {
 
+  perturbations_free_input(ppt);
+
+  perturbations_free_noinput(ppt);
+
+  ppt->is_allocated = _FALSE_;
+  return _SUCCESS_;
+
+}
+
+/**
+ * Free only the memory allocated by perturbations_init(), not the input arrays
+ * freed by perturbations_free_input()
+ *
+ * @param ppt Input: perturbation structure to be freed
+ * @return the error status
+ */
+
+int perturbations_free_noinput(
+                               struct perturbations * ppt
+                               ) {
+
   int index_md,index_ic,index_tp;
   int filenum;
-
-  perturbations_free_input(ppt);
 
   if (ppt->has_perturbations == _TRUE_) {
 
@@ -1210,6 +1015,11 @@ int perturbations_free(
     /** Stuff related to perturbations output: */
 
     /** - Free non-NULL pointers */
+    free(ppt->number_of_titles_class_format);
+    free(ppt->number_of_titles_camb_format);
+    free(ppt->data_size_class_format);
+    free(ppt->data_size_camb_format);
+
     if (ppt->k_output_values_num > 0 )
       free(ppt->index_k_output_values);
 
@@ -1224,7 +1034,6 @@ int perturbations_free(
 
   }
 
-  ppt->is_allocated = _FALSE_;
   return _SUCCESS_;
 
 }
@@ -1255,6 +1064,9 @@ int perturbations_indices(
   int index_ic;
   int index_type_common;
   int filenum;
+
+  /* a string used to test the function perturbations_output_titles() and count the number of entries */
+  char perturbations_titles[_MAXTITLESTRINGLENGTH_]={0};
 
   /** - count modes (scalar, vector, tensor) and assign corresponding indices */
 
@@ -1685,6 +1497,32 @@ int perturbations_indices(
     ppt->tensor_perturbations_data[filenum] = NULL;
   }
 
+  /* -> count quantities returned by the functions perturbations_output_data_at_z/_at_index_tau_class/camb_format(),
+        separately for each mode (scalars, vectors, tensors): the number of titles and the resulting data
+        size can differ from one mode to another */
+  class_alloc(ppt->number_of_titles_class_format, ppt->md_size*sizeof(int), ppt->error_message);
+  class_alloc(ppt->number_of_titles_camb_format, ppt->md_size*sizeof(int), ppt->error_message);
+  class_alloc(ppt->data_size_class_format, ppt->md_size*sizeof(int), ppt->error_message);
+  class_alloc(ppt->data_size_camb_format, ppt->md_size*sizeof(int), ppt->error_message);
+
+  for (index_md = 0; index_md < ppt->md_size; index_md++) {
+
+    perturbations_titles[0] = '\0';
+    class_call(perturbations_output_titles(pba,ppt,class_format,index_md,perturbations_titles),
+               ppt->error_message,
+               ppt->error_message);
+    ppt->number_of_titles_class_format[index_md] = get_number_of_titles(perturbations_titles);
+    ppt->data_size_class_format[index_md] = ppt->ic_size[index_md]*ppt->k_size[index_md]*ppt->number_of_titles_class_format[index_md];
+
+    perturbations_titles[0] = '\0';
+    class_call(perturbations_output_titles(pba,ppt,camb_format,index_md,perturbations_titles),
+               ppt->error_message,
+               ppt->error_message);
+    ppt->number_of_titles_camb_format[index_md] = get_number_of_titles(perturbations_titles);
+    ppt->data_size_camb_format[index_md] = ppt->ic_size[index_md]*ppt->k_size[index_md]*ppt->number_of_titles_camb_format[index_md];
+
+  }
+
   return _SUCCESS_;
 
 }
@@ -1869,7 +1707,7 @@ int perturbations_timesampling_for_sources(
     /* check the time corresponding to the highest redshift requested
        in output plus 1, tau(z_max_pk+1). This margin of 1 aims at
        adding a few sampled values above z_max_pk, to make
-       interpolations more relia=ble up to z_max_pk, without boundary
+       interpolations more reliable up to z_max_pk, without boundary
        effects. */
     class_call(background_tau_of_z(pba,
                                    ppt->z_max_pk+1,
@@ -1877,8 +1715,13 @@ int perturbations_timesampling_for_sources(
                pba->error_message,
                ppt->error_message);
 
-    /* obsolete: previous choice was to start always at recombination time */
-    /* tau_ini = pth->tau_rec; */
+    /* the cmb lensing potential should be known for tau >= tau_rec.
+       We even take a small margin below tau_rec for safe interpolation,
+       tau_ini = (1-epsilon)* tau_rec,
+       with epsilon = 10* machine precision */
+    if (ppt->has_cl_cmb_lensing_potential == _TRUE_) {
+      tau_ini = MIN(tau_ini, (1.-10.*ppr->smallest_allowed_variation)*pth->tau_rec);
+    }
 
     /* set values of first_index_back/thermo */
     class_call(background_at_tau(pba,
@@ -2195,6 +2038,7 @@ int perturbations_get_k_list(
   int newk_size, index_newk, add_k_output_value;
   double m;
   int l_max;
+  int l_max_asked;
 
   /** Summary: */
 
@@ -2288,8 +2132,22 @@ int perturbations_get_k_list(
          pi/lmax: this is equivalent to
          k_max_cl[index_md]*[comvoving.ang.diameter.distance] > l_max */
 
-      k_max_cmb[index_md] = ppr->k_max_tau0_over_l_max*l_max
-        /pba->conformal_age/pth->angular_rescaling;
+      if (_scalars_) {
+        /* With lensed C_l's, l_scalar_max is l_max_scalars plus
+           delta_l_max, and otherwise delta_l_max = 0 (see
+           input_read_parameters_lensing()). The extra multipoles only
+           enter the lensed C_l's through the lensing convolution, so
+           k_max is set by l_max_scalars. See k_max_tau0_above_l_max in
+           precisions.h for the second argument of MAX(). */
+        l_max_asked = ppt->l_scalar_max - ppr->delta_l_max;
+        k_max_cmb[index_md] = MAX(ppr->k_max_tau0_over_l_max*l_max_asked,
+                                  l_max_asked+ppr->k_max_tau0_above_l_max)
+          /pba->conformal_age/pth->angular_rescaling;
+      }
+      else {
+        k_max_cmb[index_md] = ppr->k_max_tau0_over_l_max*l_max
+          /pba->conformal_age/pth->angular_rescaling;
+      }
       k_max_cl[index_md] = k_max_cmb[index_md];
       k_max     = k_max_cmb[index_md];
 
@@ -2584,6 +2442,423 @@ int perturbations_get_k_list(
 
   return _SUCCESS_;
 
+}
+
+/**
+ * Fill array of strings with the name of the requested 'mTk, vTk' functions
+ * (transfer functions as a function of wavenumber for fixed times).
+ *
+ * @param pba           Input: pointer to the background structure
+ * @param ppt           Input: pointer to the perturbation structure
+ * @param index_md      Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param output_format Input: flag for the format
+ * @param titles        Output: name strings
+ * @return the error status
+ */
+
+int perturbations_output_titles(
+                                struct background *pba,
+                                struct perturbations *ppt,
+                                enum file_format output_format,
+                                int index_md,
+                                char titles[_MAXTITLESTRINGLENGTH_]
+                                ){
+  int n_ncdm;
+  char tmp[40];
+
+  class_store_columntitle(titles,"k (h/Mpc)",_TRUE_);
+
+  if (_scalars_) {
+    if (output_format == class_format) {
+      if (ppt->has_density_transfers == _TRUE_) {
+        class_store_columntitle(titles,"d_g",_TRUE_);
+        class_store_columntitle(titles,"d_b",_TRUE_);
+        class_store_columntitle(titles,"d_cdm",pba->has_cdm);
+        class_store_columntitle(titles,"d_idm",pba->has_idm);
+        class_store_columntitle(titles,"d_fld",pba->has_fld);
+        class_store_columntitle(titles,"d_ur",pba->has_ur);
+        class_store_columntitle(titles,"d_idr",pba->has_idr);
+        if (pba->has_ncdm == _TRUE_) {
+          for (n_ncdm=0; n_ncdm < pba->N_ncdm; n_ncdm++) {
+            class_sprintf(tmp,"d_ncdm[%d]",n_ncdm);
+            class_store_columntitle(titles,tmp,_TRUE_);
+          }
+        }
+        class_store_columntitle(titles,"d_dcdm",pba->has_dcdm);
+        class_store_columntitle(titles,"d_dr",pba->has_dr);
+        class_store_columntitle(titles,"d_scf",pba->has_scf);
+        class_store_columntitle(titles,"d_m",ppt->has_source_delta_m);
+        class_store_columntitle(titles,"d_tot",ppt->has_source_delta_tot);
+        class_store_columntitle(titles,"phi",ppt->has_source_phi);
+        class_store_columntitle(titles,"psi",ppt->has_source_psi);
+        class_store_columntitle(titles,"phi_prime",ppt->has_source_phi_prime);
+        class_store_columntitle(titles,"h",ppt->has_source_h);
+        class_store_columntitle(titles,"h_prime",ppt->has_source_h_prime);
+        class_store_columntitle(titles,"eta",ppt->has_source_eta);
+        class_store_columntitle(titles,"eta_prime",ppt->has_source_eta_prime);
+        class_store_columntitle(titles,"H_T_Nb_prime",ppt->has_source_H_T_Nb_prime);
+        class_store_columntitle(titles,"k2gamma_Nb",ppt->has_source_k2gamma_Nb);
+        class_store_columntitle(titles,"x_smg",ppt->has_source_x_smg);
+        class_store_columntitle(titles,"x_prime_smg",ppt->has_source_x_prime_smg);
+      }
+      if (ppt->has_velocity_transfers == _TRUE_) {
+        class_store_columntitle(titles,"t_g",_TRUE_);
+        class_store_columntitle(titles,"t_b",_TRUE_);
+        class_store_columntitle(titles,"t_cdm",((pba->has_cdm == _TRUE_) && (ppt->gauge != synchronous)));
+        class_store_columntitle(titles,"t_idm",pba->has_idm);
+        class_store_columntitle(titles,"t_fld",pba->has_fld);
+        class_store_columntitle(titles,"t_ur",pba->has_ur);
+        class_store_columntitle(titles,"t_idr",pba->has_idr);
+        if (pba->has_ncdm == _TRUE_) {
+          for (n_ncdm=0; n_ncdm < pba->N_ncdm; n_ncdm++) {
+            class_sprintf(tmp,"t_ncdm[%d]",n_ncdm);
+            class_store_columntitle(titles,tmp,_TRUE_);
+          }
+        }
+        class_store_columntitle(titles,"t_dcdm",pba->has_dcdm);
+        class_store_columntitle(titles,"t_dr",pba->has_dr);
+        class_store_columntitle(titles,"t_scf",pba->has_scf);
+        class_store_columntitle(titles,"t_tot",_TRUE_);
+      }
+    }
+    else if (output_format == camb_format) {
+      class_store_columntitle(titles,"-T_cdm/k2",_TRUE_);
+      class_store_columntitle(titles,"-T_b/k2",_TRUE_);
+      class_store_columntitle(titles,"-T_g/k2",_TRUE_);
+      class_store_columntitle(titles,"-T_ur/k2",_TRUE_);
+      class_store_columntitle(titles,"-T_ncdm/k2",_TRUE_);
+      class_store_columntitle(titles,"-T_tot/k2",_TRUE_);
+    }
+  }
+
+  if (_vectors_) {
+    if (ppt->has_vector_velocity_transfers == _TRUE_) {
+      class_store_columntitle(titles,"V (metric)",_TRUE_);
+      class_store_columntitle(titles,"t_g",ppt->has_source_vector_theta_g);
+      class_store_columntitle(titles,"t_b",ppt->has_source_vector_theta_b);
+      class_store_columntitle(titles,"t_ur",ppt->has_source_vector_theta_ur);
+    }
+  }
+
+  return _SUCCESS_;
+}
+
+/**
+ * Function called by the output module or the wrappers, which returns
+ * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
+ * densities ('dTk') and velocities ('vTk') at a given conformal time
+ * tau corresponding to index index_tau in pre-computed table.
+ *
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param output_format    Input: choice of ordering and normalisation for the output quantities
+ * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param index_tau        Input: index pre-computed table ppt->ln_tau[index_tau]
+ * @param number_of_titles Input: number of requested source functions (found in perturbations_output_titles)
+ * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
+ * @return the error status
+ */
+
+int perturbations_output_data_at_index_tau(
+                                           struct background * pba,
+                                           struct perturbations * ppt,
+                                           enum file_format output_format,
+                                           int index_md,
+                                           int index_tau,
+                                           int number_of_titles,
+                                           double *data
+                                           ) {
+
+  double * tkfull=NULL;  /* array with argument tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp] */
+
+  int index_ic;
+  int index_k;
+  int index_tp;
+
+  class_test((index_tau < 0) || (index_tau >= ppt->ln_tau_size),
+             ppt->error_message,
+             "index_tau outside of array range");
+
+  /** - allocate and fill tkfull */
+
+  if (ppt->k_size[index_md]*ppt->ic_size[index_md]*ppt->tp_size[index_md] > 0) {
+    class_alloc(tkfull,
+                ppt->k_size[index_md]*ppt->ic_size[index_md]*ppt->tp_size[index_md]*sizeof(double),
+                ppt->error_message);
+  }
+
+  for (index_k=0; index_k<ppt->k_size[index_md]; index_k++) {
+    for (index_tp=0; index_tp<ppt->tp_size[index_md]; index_tp++) {
+      for (index_ic=0; index_ic<ppt->ic_size[index_md]; index_ic++) {
+        tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp]
+          = ppt->late_sources[index_md][index_ic * ppt->tp_size[index_md] + index_tp][index_tau * ppt->k_size[index_md] + index_k];
+      }
+    }
+  }
+
+  /** - store data */
+
+  class_call(perturbations_output_data(pba,ppt,output_format,index_md,tkfull,number_of_titles,data),
+             ppt->error_message,
+             ppt->error_message);
+
+  /** - free tkfull */
+  // condition necessary because the size could be zero (if ppt->tp_size is zero)
+  if (tkfull != NULL)
+    free(tkfull);
+
+  return _SUCCESS_;
+}
+
+/**
+ * Function called by the output module or the wrappers, which returns
+ * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
+ * densities ('dTk') and velocities ('vTk') at a given conformal time
+ * tau corresponding to the input redshift z.
+ *
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param output_format    Input: choice of ordering and normalisation for the output quantities
+ * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param z                Input: redshift
+ * @param number_of_titles Input: number of requested source functions (found in perturbations_output_titles)
+ * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
+ * @return the error status
+ */
+
+int perturbations_output_data_at_z(
+                                   struct background * pba,
+                                   struct perturbations * ppt,
+                                   enum file_format output_format,
+                                   int index_md,
+                                   double z,
+                                   int number_of_titles,
+                                   double *data
+                                   ) {
+
+  double * tkfull=NULL;  /* array with argument tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp] */
+
+  double * pvecsources;
+
+  double tau;
+
+  int index_ic;
+  int index_k;
+  int index_tp;
+
+  /** - allocate tkfull */
+
+  if (ppt->k_size[index_md]*ppt->ic_size[index_md]*ppt->tp_size[index_md] > 0) {
+    class_alloc(tkfull,
+                ppt->k_size[index_md]*ppt->ic_size[index_md]*ppt->tp_size[index_md]*sizeof(double),
+                ppt->error_message);
+  }
+
+  /** - compute \f$T_i(k)\f$ for each k (if several ic's, compute it
+        for each ic; if z_pk = 0, this is done by directly reading
+        inside the pre-computed table; if not, this is done by
+        interpolating the table at the correct value of tau. */
+
+  /* if z_pk = 0, no interpolation needed */
+
+  if (z == 0.) {
+
+    for (index_k=0; index_k<ppt->k_size[index_md]; index_k++) {
+      for (index_tp=0; index_tp<ppt->tp_size[index_md]; index_tp++) {
+        for (index_ic=0; index_ic<ppt->ic_size[index_md]; index_ic++) {
+          tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp]
+            = ppt->sources[index_md][index_ic * ppt->tp_size[index_md] + index_tp][(ppt->tau_size-1) * ppt->k_size[index_md] + index_k];
+        }
+      }
+    }
+  }
+
+  /* if 0 <= z_pk <= z_max_pk, interpolation needed, */
+  else {
+
+    /* check the time corresponding to the highest redshift requested in output plus one */
+    class_call(background_tau_of_z(pba,
+                                   z,
+                                   &tau),
+               pba->error_message,
+               ppt->error_message);
+
+    /* ln_tau holds a table only if z_max_pk > 0 (ln_tau_size > 1) */
+    class_test((ppt->ln_tau_size < 2) || (log(tau) < ppt->ln_tau[0]),
+               ppt->error_message,
+               "asked for sources at z=%g, above z_max_pk=%g: increase z_max_pk",
+               z, ppt->z_max_pk);
+
+    class_alloc(pvecsources,
+                ppt->k_size[index_md]*sizeof(double),
+                ppt->error_message);
+
+
+    for (index_tp=0; index_tp<ppt->tp_size[index_md]; index_tp++) {
+      for (index_ic=0; index_ic<ppt->ic_size[index_md]; index_ic++) {
+	class_call(perturbations_sources_at_tau(ppt,
+						index_md,
+						index_ic,
+						index_tp,
+						tau,
+						pvecsources),
+		   ppt->error_message,
+		   ppt->error_message);
+	for (index_k=0; index_k<ppt->k_size[index_md]; index_k++) {
+
+          tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp] =
+            pvecsources[index_k];
+        }
+      }
+    }
+    free(pvecsources);
+  }
+
+  /** - store data */
+
+  class_call(perturbations_output_data(pba,ppt,output_format,index_md,tkfull,number_of_titles,data),
+             ppt->error_message,
+             ppt->error_message);
+
+  /** - free tkfull */
+  // condition necessary because the size could be zero (if ppt->tp_size is zero)
+  if (tkfull != NULL)
+    free(tkfull);
+
+  return _SUCCESS_;
+}
+
+/**
+ * Function called by the output module or the wrappers, which returns
+ * the source functions \f$ S^{X} (k, \tau) \f$ corresponding to
+ * densities ('dTk') and velocities ('vTk') in the correct order
+ * (matching that in perturbations_output_titles), given a vector
+ * containing the corresponding scalar source functions at a given
+ * time.
+ *
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param output_format    Input: choice of ordering and normalisation for the output quantities
+ * @param index_md         Input: index of requested mode (for scalars, just pass ppt->index_md_scalars)
+ * @param tkfull           Input: vector of scalar sources at given time, tk[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md] + index_tp]
+ * @param number_of_titles Input: number of requested source functions (found in perturbations_output_titles)
+ * @param data             Output: vector of all source functions for all k values and initial conditions (previously allocated with the right size)
+ * @return the error status
+ */
+
+int perturbations_output_data(
+                              struct background * pba,
+                              struct perturbations * ppt,
+                              enum file_format output_format,
+                              int index_md,
+                              double * tkfull,
+                              int number_of_titles,
+                              double *data
+                              ) {
+
+  int n_ncdm;
+  double k, k_over_h, k2;
+  double *tk;
+  double *dataptr;
+  int index_ic;
+  int index_k;
+  int storeidx;
+
+  /** - store data */
+
+  for (index_ic = 0; index_ic < ppt->ic_size[index_md]; index_ic++) {
+
+    for (index_k=0; index_k<ppt->k_size[index_md]; index_k++) {
+
+      storeidx = 0;
+      dataptr = data+index_ic*(ppt->k_size[index_md]*number_of_titles)+index_k*number_of_titles;
+      tk = &(tkfull[(index_k * ppt->ic_size[index_md] + index_ic) * ppt->tp_size[index_md]]);
+      k = ppt->k[index_md][index_k];
+      k2 = k*k;
+      k_over_h = k/pba->h;
+
+      class_store_double(dataptr, k_over_h, _TRUE_,storeidx);
+
+      if (_scalars_) {
+        /* indices for species associated with a velocity transfer function in Fourier space */
+
+        if (output_format == class_format) {
+
+          if (ppt->has_density_transfers == _TRUE_) {
+            class_store_double(dataptr,tk[ppt->index_tp_delta_g],ppt->has_source_delta_g,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_b],ppt->has_source_delta_b,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_cdm],ppt->has_source_delta_cdm,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_idm],ppt->has_source_delta_idm,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_fld],ppt->has_source_delta_fld,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_ur],ppt->has_source_delta_ur,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_idr],ppt->has_source_delta_idr,storeidx);
+            if (pba->has_ncdm == _TRUE_){
+              for (n_ncdm = 0; n_ncdm < pba->N_ncdm; n_ncdm++){
+                class_store_double(dataptr,tk[ppt->index_tp_delta_ncdm1+n_ncdm],ppt->has_source_delta_ncdm,storeidx);
+              }
+            }
+            class_store_double(dataptr,tk[ppt->index_tp_delta_dcdm],ppt->has_source_delta_dcdm,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_dr],ppt->has_source_delta_dr,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_scf],ppt->has_source_delta_scf,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_m],ppt->has_source_delta_m,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_delta_tot],ppt->has_source_delta_tot,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_phi],ppt->has_source_phi,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_psi],ppt->has_source_psi,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_phi_prime],ppt->has_source_phi_prime,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_h],ppt->has_source_h,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_h_prime],ppt->has_source_h_prime,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_eta],ppt->has_source_eta,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_eta_prime],ppt->has_source_eta_prime,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_H_T_Nb_prime],ppt->has_source_H_T_Nb_prime,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_k2gamma_Nb],ppt->has_source_k2gamma_Nb,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_x_smg],ppt->has_source_x_smg,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_x_prime_smg],ppt->has_source_x_prime_smg,storeidx);
+          }
+          if (ppt->has_velocity_transfers == _TRUE_) {
+
+            class_store_double(dataptr,tk[ppt->index_tp_theta_g],ppt->has_source_theta_g,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_b],ppt->has_source_theta_b,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_cdm],ppt->has_source_theta_cdm,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_idm],ppt->has_source_theta_idm,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_fld],ppt->has_source_theta_fld,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_ur],ppt->has_source_theta_ur,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_idr],ppt->has_source_theta_idr,storeidx);
+            if (pba->has_ncdm == _TRUE_){
+              for (n_ncdm = 0; n_ncdm < pba->N_ncdm; n_ncdm++){
+                class_store_double(dataptr,tk[ppt->index_tp_theta_ncdm1+n_ncdm],ppt->has_source_theta_ncdm,storeidx);
+              }
+            }
+            class_store_double(dataptr,tk[ppt->index_tp_theta_dcdm],ppt->has_source_theta_dcdm,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_dr],ppt->has_source_theta_dr,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_scf],ppt->has_source_theta_scf,storeidx);
+            class_store_double(dataptr,tk[ppt->index_tp_theta_tot],ppt->has_source_theta_tot,storeidx);
+          }
+        }
+        else if (output_format == camb_format) {
+
+          /* rescale and reorder the matter transfer functions following the CMBFAST/CAMB convention */
+          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_cdm]/k2,ppt->has_source_delta_cdm,storeidx,0.0);
+          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_b]/k2,ppt->has_source_delta_b,storeidx,0.0);
+          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_g]/k2,ppt->has_source_delta_g,storeidx,0.0);
+          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_ur]/k2,ppt->has_source_delta_ur,storeidx,0.0);
+          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_ncdm1]/k2,ppt->has_source_delta_ncdm,storeidx,0.0);
+          class_store_double_or_default(dataptr,-tk[ppt->index_tp_delta_tot]/k2,_TRUE_,storeidx,0.0);
+        }
+      }
+
+      if (_vectors_) {
+        if (ppt->has_vector_velocity_transfers == _TRUE_) {
+          class_store_double(dataptr,tk[ppt->index_tp_V],_TRUE_,storeidx);
+          class_store_double(dataptr,tk[ppt->index_tp_vector_theta_g],ppt->has_source_vector_theta_g,storeidx);
+          class_store_double(dataptr,tk[ppt->index_tp_vector_theta_b],ppt->has_source_vector_theta_b,storeidx);
+          class_store_double(dataptr,tk[ppt->index_tp_vector_theta_ur],ppt->has_source_vector_theta_ur,storeidx);
+        }
+      }
+
+    }
+  }
+
+  return _SUCCESS_;
 }
 
 /**
@@ -2890,6 +3165,45 @@ int perturbations_workspace_free (
 }
 
 /**
+ * Free the local arrays of perturbations_solve() and the current vector of perturbations, on its error returns.
+ *
+ * @param ppt                Input: pointer to perturbation structure
+ * @param interval_number_of Input: number of intervals of each approximation (or NULL)
+ * @param interval_limit     Input: limits of the intervals (or NULL)
+ * @param interval_approx    Input: approximation scheme in each interval (or NULL)
+ * @param interval_number    Input: number of intervals
+ * @param ppw                Input: perturbation workspace
+ * @return the error status
+ */
+
+int perturbations_solve_free(
+                             struct perturbations * ppt,
+                             int * interval_number_of,
+                             double * interval_limit,
+                             int ** interval_approx,
+                             int interval_number,
+                             struct perturbations_workspace * ppw
+                             ) {
+  int index_interval;
+
+  free(interval_number_of);
+  free(interval_limit);
+  if (interval_approx != NULL) {
+    for (index_interval=0; index_interval<interval_number; index_interval++)
+      free(interval_approx[index_interval]);
+    free(interval_approx);
+  }
+  if (ppw->pv != NULL) {
+    class_call(perturbations_vector_free(ppw->pv),
+               ppt->error_message,
+               ppt->error_message);
+    ppw->pv = NULL;
+  }
+
+  return _SUCCESS_;
+}
+
+/**
  * Solve the perturbation evolution for a given mode, initial
  * condition and wavenumber, and compute the corresponding source
  * functions.
@@ -2950,19 +3264,19 @@ int perturbations_solve(
   double k;
 
   /* number of time intervals where the approximation scheme is uniform */
-  int interval_number;
+  int interval_number = 0;
 
   /* index running over such time intervals */
   int index_interval;
 
   /* number of time intervals where each particular approximation is uniform */
-  int * interval_number_of;
+  int * interval_number_of = NULL;
 
   /* edge of intervals where approximation scheme is uniform: tau_ini, tau_switch_1, ..., tau_end */
-  double * interval_limit;
+  double * interval_limit = NULL;
 
   /* array of approximation scheme within each interval: interval_approx[index_interval][index_ap] */
-  int ** interval_approx;
+  int ** interval_approx = NULL;
 
   /* index running over approximations */
   int index_ap;
@@ -2990,6 +3304,9 @@ int perturbations_solve(
   ppw->last_index_thermo=0;
   ppw->inter_mode = inter_normal;
 
+  /* the vector of perturbations is allocated by perturbations_vector_init() */
+  ppw->pv = NULL;
+
   /** - get wavenumber value */
   k = ppt->k[index_md][index_k];
 
@@ -3008,9 +3325,11 @@ int perturbations_solve(
   /* will be at least the first time in the background table */
   tau_lower = pba->tau_table[0];
 
+  /* long_info, as in the bisection below: the check on om*tau reads
+     Omega_m and rho_crit, which normal_info does not fill */
   class_call(background_at_tau(pba,
                                tau_lower,
-                               normal_info,
+                               long_info,
                                inter_normal,
                                &(ppw->last_index_back),
                                ppw->pvecback),
@@ -3054,6 +3373,20 @@ int perturbations_solve(
                  ppw->pvecback[pba->index_bg_p_ncdm1+n_ncdm],
                  ppw->pvecback[pba->index_bg_rho_ncdm1+n_ncdm]);
     }
+  }
+
+  /* for the vector and non-adiabatic scalar modes, check also the condition on om*tau used in the bisection
+     below. If tau_lower does not satisfy it, the bisection returns a starting time that does not satisfy it either. */
+  if ((_vectors_) ||
+      ((_scalars_) && ((ppt->has_ad == _FALSE_) || (index_ic != ppt->index_ic_ad)))) {
+    rho_m = ppw->pvecback[pba->index_bg_Omega_m]*ppw->pvecback[pba->index_bg_rho_crit];
+    rho_r = ppw->pvecback[pba->index_bg_Omega_r]*ppw->pvecback[pba->index_bg_rho_crit];
+    om = ppw->pvecback[pba->index_bg_a]*rho_m/sqrt(rho_r);
+    class_test(om*tau_lower > (_vectors_ ? ppr->start_vectors_at_omega_tau : ppr->start_isocurvature_at_omega_tau),
+               ppt->error_message,
+               "your choice of initial time for integrating wavenumbers is inappropriate: it corresponds to a time before that at which the background has been integrated. You should increase '%s' up to at least %g, or decrease 'a_ini_over_a_today_default'\n",
+               (_vectors_ ? "start_vectors_at_omega_tau" : "start_isocurvature_at_omega_tau"),
+               om*tau_lower);
   }
 
   /* is at most the time at which sources must be sampled */
@@ -3110,7 +3443,13 @@ int perturbations_solve(
          It is of the same order as $c_H$ defined in 3.9 of 2410.03612 and given the asymptotic expansion of V (Eq. 3.5 which starts as Vinit * (1 - c_H*tau) ),
          we must make sure that om * tau << 1 by choosing om*tau < ppr->start_vectors_at_omega_tau << 1.
       */
-      if (_vectors_) {
+      /* The same holds for the non-adiabatic scalar initial conditions, which are series in om*tau
+         (Bucher, Moodley & Turok 1999). In the adiabatic mode, om*tau only appears in small corrections
+         to the leading terms, but in the non-adiabatic modes it appears already at leading order. For
+         small k, the two conditions above can start the integration at om*tau ~ 1, where the truncated
+         series is inaccurate. Thus, we also require om*tau < ppr->start_isocurvature_at_omega_tau. */
+      if ((_vectors_) ||
+          ((_scalars_) && ((ppt->has_ad == _FALSE_) || (index_ic != ppt->index_ic_ad)))) {
         /* 8piG/3 rho_m(t_i) */
         rho_m = ppw->pvecback[pba->index_bg_Omega_m]*ppw->pvecback[pba->index_bg_rho_crit];
         /* 8piG/3 rho_r(t_i) */
@@ -3118,7 +3457,7 @@ int perturbations_solve(
         /* {\cal H}_0 \Omega_m/\sqrt{\Omega_r} */
         om = ppw->pvecback[pba->index_bg_a]*rho_m/sqrt(rho_r);
 
-        if (om*tau_mid > ppr->start_vectors_at_omega_tau)
+        if (om*tau_mid > (_vectors_ ? ppr->start_vectors_at_omega_tau : ppr->start_isocurvature_at_omega_tau))
           is_early_enough = _FALSE_;
       }
     }
@@ -3153,19 +3492,20 @@ int perturbations_solve(
 
   ppw->inter_mode = inter_normal;
 
-  class_call(perturbations_find_approximation_number(ppr,
-                                                     pba,
-                                                     pth,
-                                                     ppt,
-                                                     index_md,
-                                                     k,
-                                                     ppw,
-                                                     tau,
-                                                     ppt->tau_sampling[tau_actual_size-1],
-                                                     &interval_number,
-                                                     interval_number_of),
-             ppt->error_message,
-             ppt->error_message);
+  class_call_except(perturbations_find_approximation_number(ppr,
+                                                            pba,
+                                                            pth,
+                                                            ppt,
+                                                            index_md,
+                                                            k,
+                                                            ppw,
+                                                            tau,
+                                                            ppt->tau_sampling[tau_actual_size-1],
+                                                            &interval_number,
+                                                            interval_number_of),
+                    ppt->error_message,
+                    ppt->error_message,
+                    perturbations_solve_free(ppt,interval_number_of,interval_limit,interval_approx,interval_number,ppw));
 
   class_alloc(interval_limit,(interval_number+1)*sizeof(double),ppt->error_message);
 
@@ -3174,24 +3514,26 @@ int perturbations_solve(
   for (index_interval=0; index_interval<interval_number; index_interval++)
     class_alloc(interval_approx[index_interval],ppw->ap_size*sizeof(int),ppt->error_message);
 
-  class_call(perturbations_find_approximation_switches(ppr,
-                                                       pba,
-                                                       pth,
-                                                       ppt,
-                                                       index_md,
-                                                       k,
-                                                       ppw,
-                                                       tau,
-                                                       ppt->tau_sampling[tau_actual_size-1],
-                                                       ppr->tol_tau_approx,
-                                                       interval_number,
-                                                       interval_number_of,
-                                                       interval_limit,
-                                                       interval_approx),
-             ppt->error_message,
-             ppt->error_message);
+  class_call_except(perturbations_find_approximation_switches(ppr,
+                                                              pba,
+                                                              pth,
+                                                              ppt,
+                                                              index_md,
+                                                              k,
+                                                              ppw,
+                                                              tau,
+                                                              ppt->tau_sampling[tau_actual_size-1],
+                                                              ppr->tol_tau_approx,
+                                                              interval_number,
+                                                              interval_number_of,
+                                                              interval_limit,
+                                                              interval_approx),
+                    ppt->error_message,
+                    ppt->error_message,
+                    perturbations_solve_free(ppt,interval_number_of,interval_limit,interval_approx,interval_number,ppw));
 
   free(interval_number_of);
+  interval_number_of = NULL;
   if(pba->has_smg == _TRUE_)
     free(ppw->tau_scheme_qs_smg);
 
@@ -3226,6 +3568,15 @@ int perturbations_solve(
 
   for (index_interval=0; index_interval<interval_number; index_interval++) {
 
+    if (pba->has_smg && index_md == ppt->index_md_scalars && index_interval > 0) {
+      class_call_except(perturbations_refresh_qs_smg(&ppaw,
+                                                     interval_limit[index_interval],
+                                                     interval_approx[index_interval]),
+                        ppt->error_message,
+                        ppt->error_message,
+                        perturbations_solve_free(ppt,interval_number_of,interval_limit,interval_approx,interval_number,ppw));
+    }
+
     /** - --> (a) fix the approximation scheme */
 
     for (index_ap=0; index_ap<ppw->ap_size; index_ap++)
@@ -3246,13 +3597,14 @@ int perturbations_solve(
 
     /** compute free-streaming coefficients */
 
-    class_call(perturbations_update_streaming_coefficients(pba,
-						    ppt,
-						    index_md,
-						    k,
-						    ppw),
-	       ppt->error_message,
-	       ppt->error_message);
+    class_call_except(perturbations_update_streaming_coefficients(pba,
+                                                           ppt,
+                                                           index_md,
+                                                           k,
+                                                           ppw),
+                      ppt->error_message,
+                      ppt->error_message,
+                      perturbations_solve_free(ppt,interval_number_of,interval_limit,interval_approx,interval_number,ppw));
 
     /** - --> (c) define the vector of perturbations to be integrated
         over. If the current interval starts from the initial time
@@ -3273,16 +3625,15 @@ int perturbations_solve(
                                                 previous_approx),
                       ppt->error_message,
                       ppt->error_message,
-                      for (index_interval=0; index_interval<interval_number; index_interval++)
-                        free(interval_approx[index_interval]);
-                      free(interval_approx);
-                      free(interval_limit);
-               );
+                      perturbations_solve_free(ppt,interval_number_of,interval_limit,interval_approx,interval_number,ppw));
 
     /** - --> (d) integrate the perturbations over the current interval. */
 
     if (ppr->evolver == rk){
       generic_evolver = evolver_rk;
+    }
+    else if (ppr->evolver == rkdp45){
+      generic_evolver = evolver_rkdp45;
     }
     else {
       generic_evolver = evolver_ndf15;
@@ -3306,12 +3657,7 @@ int perturbations_solve(
                                       ppt->error_message),
                       ppt->error_message,
                       ppt->error_message,
-                      perturbations_vector_free(ppw->pv);
-                      for (index_interval=0; index_interval<interval_number; index_interval++)
-                        free(interval_approx[index_interval]);
-                      free(interval_approx);
-                      free(interval_limit);
-               );
+                      perturbations_solve_free(ppt,interval_number_of,interval_limit,interval_approx,interval_number,ppw));
 
   }
 
@@ -4375,7 +4721,7 @@ int perturbations_vector_init(
           ppv->l_max_g = ppr->l_max_g_ten;
           ppv->l_max_pol_g = ppr->l_max_pol_g_ten;
           class_define_index(ppv->index_pt_l0_g,_TRUE_,index_pt,ppv->l_max_g+1);   /* photon F_0^(2) */
-          class_define_index(ppv->index_pt_pol0_g,_TRUE_,index_pt,ppv->l_max_g+1); /* photon G_0^(2) */
+          class_define_index(ppv->index_pt_pol0_g,_TRUE_,index_pt,ppv->l_max_pol_g+1); /* photon G_0^(2) */
           break;
         case tam:
           /* tensor modes: l_max should be incremented by 2 to reach the same expansion order as in optimal (see 2005.12119) */
@@ -5899,7 +6245,7 @@ int perturbations_initial_conditions(struct precision * ppr,
   double s2_squared, ssqrt3;
   /* For vector initial conditions */
   double Phi0,R_Hu,om,cH;
-  double V_init=0., theta_b=0., l1_ur=0., l2_ur=0., l4_ur=0.;
+  double V_init=0., theta_b=0., l1_ur=0., l2_ur=0., l4_ur=0., l1_ncdm;
   /* For tensor initial conditions */
   double k2, q2, h_corr_2;
 
@@ -6109,7 +6455,8 @@ int perturbations_initial_conditions(struct precision * ppr,
 
         shear_ur = ktau_two/(45.+12.*fracnu) * (3.*s2_squared-1.) * (1.+(4.*fracnu-5.)/4./(2.*fracnu+15.)*tau*om) * ppr->curvature_ini;//TBC /s2_squared; /* shear of ultra-relativistic neutrinos/relics */  //TBC:0
 
-        l3_ur = ktau_three*2./7./(12.*fracnu+45.)* ppr->curvature_ini;//TBC
+        /* leading order of the l=3 equation, d(l3_ur)/dtau = k/7 (6 s_2 s_3 shear_ur - ...), with shear_ur above */
+        l3_ur = ktau_three*2./7./(12.*fracnu+45.)*(3.*s2_squared-1.)*ppw->s_l[2]*ppw->s_l[3]* ppr->curvature_ini;
 
         if (pba->has_dr == _TRUE_) delta_dr = delta_ur;
       }
@@ -6132,10 +6479,13 @@ int perturbations_initial_conditions(struct precision * ppr,
        Turok 99, with just a different normalization convention for
        tau and the scale factor. [k tau] from BMT99 is left invariant
        because it is the ratio [k/aH]. But [Omega_i,0 tau] from BMT99
-       must be replaced by [frac_i*om*tau/4]. Some doubts remain about
-       the niv formulas, that should be recheked at some point. We
-       also checked that for bi,cdi,nid, everything coincides exactly
-       with the CAMB formulas. */
+       must be replaced by [frac_i*om*tau/4]. We also checked that for
+       bi,cdi,nid, everything coincides exactly with the CAMB formulas.
+       In flat space, the initial conditions of all five modes agree,
+       to the order included, with a power-series solution of the
+       equations. Since om*tau appears at leading order in these
+       modes, they start no later than
+       om*tau = start_isocurvature_at_omega_tau. */
 
     /** - --> (b.2.) Cold dark matter Isocurvature */
 
@@ -6248,6 +6598,8 @@ int perturbations_initial_conditions(struct precision * ppr,
       theta_ur = ppr->entropy_ini*k*k*tau/4.;
       shear_ur = ppr->entropy_ini*ktau_two/(4.*fracnu+15.)/2.;
 
+      l3_ur = ppr->entropy_ini*ktau_three/7./(4.*fracnu+15.)*ppw->s_l[2]*ppw->s_l[3]; /* integral of d(l3_ur)/dtau = 6/7 k s_2 s_3 shear_ur */
+
       eta = -ppr->entropy_ini*fracnu/(4.*fracnu+15.)/6.*ktau_two;
 
       if (pba->has_smg == _TRUE_) {
@@ -6289,9 +6641,13 @@ int perturbations_initial_conditions(struct precision * ppr,
 
       delta_ur = -ppr->entropy_ini*k*tau*(1.+3./16.*fracb*fracnu/fracg*om*tau);  /* small diff wrt camb */
       theta_ur = ppr->entropy_ini*3./4.*k*(1. - 1./6.*ktau_two*(4.*fracnu+9.)/(4.*fracnu+5.));
-      shear_ur = ppr->entropy_ini/(4.*fracnu+15.)*k*tau*(1. + 3.*om*tau*fracnu/(4.*fracnu+15.)); /* small diff wrt camb */
+      /* leading order of shear_ur' = (1/2)(8/15 theta_ur + 8/5 eta'), with theta_ur = 3/4 k and
+         eta' = -fracnu k/(4 fracnu+5). In eta, the fracb term is of order om*tau. */
+      shear_ur = ppr->entropy_ini/(4.*fracnu+5.)*k*tau*(1. + 3.*om*tau*fracnu/(4.*fracnu+15.));
 
-      eta = ppr->entropy_ini*fracnu*k*tau*(-1./(4.*fracnu+5.) + (-3./64.*fracb/fracg+15./4./(4.*fracnu+15.)/(4.*fracnu+5.)*om*tau)); /* small diff wrt camb */
+      l3_ur = ppr->entropy_ini*3./7./(4.*fracnu+5.)*ktau_two*ppw->s_l[2]*ppw->s_l[3];
+
+      eta = ppr->entropy_ini*fracnu*k*tau*(-1./(4.*fracnu+5.) + (-3./64.*fracb/fracg+15./4./(4.*fracnu+15.)/(4.*fracnu+5.))*om*tau);
 
       if (pba->has_smg == _TRUE_) {
         class_call(
@@ -6318,7 +6674,8 @@ int perturbations_initial_conditions(struct precision * ppr,
           + ppw->pvecback[pba->index_bg_rho_b]*ppw->pv->y[ppw->pv->index_pt_delta_b]
           + ppw->pvecback[pba->index_bg_rho_cdm]*ppw->pv->y[ppw->pv->index_pt_delta_cdm];
         if(pba->has_smg == _TRUE_) {
-          perturbations_get_h_prime_ic_from_00_smg(pba, ppw, k, eta, delta_rho_tot);
+          class_call(perturbations_get_h_prime_ic_from_00_smg(pba, ppt, ppw, k, eta, delta_rho_tot),
+                     pba->error_message, ppt->error_message);
         }
         else {
           ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] = (2.*pow(k, 2)*eta + 3.*a*a*delta_rho_tot)/a/ppw->pvecback[pba->index_bg_H];
@@ -6470,19 +6827,38 @@ int perturbations_initial_conditions(struct precision * ppr,
       idx = ppw->pv->index_pt_psi0_ncdm1;
       for (n_ncdm=0; n_ncdm < pba->N_ncdm; n_ncdm++){
 
+        /* The momentum grid of the perturbations (set by tol_ncdm_synchronous) is coarser than the one of the
+           background. Thus, the density computed on it, rho_q = -1/4 factor/a^4 sum_q q^2 eps w_q dlnf0/dlnq
+           (the delta_rho of Psi_0 below for delta_ur = 1), differs from rho_ncdm by an amount of the order of
+           that tolerance. We multiply the initial Psi_l by rho_ncdm/rho_q, such that delta_rho, (rho+p) theta
+           and (rho+p) shear have the values assumed by the initial conditions, which use the background density
+           fractions. (For relativistic momenta, the sums giving the momentum and the shear are the same as the
+           one giving the density.) This matters for niv, where the photon and neutrino momenta must cancel at
+           order tau^0. Otherwise the residual makes eta' ~ 1/tau^2, and the C_l's would grow without bound as
+           the starting time moves earlier. */
+        double rho_q_ncdm = 0., norm_ncdm;
+        for (index_q=0; index_q < ppw->pv->q_size_ncdm[n_ncdm]; index_q++) {
+          q = pba->q_ncdm[n_ncdm][index_q];
+          epsilon = sqrt(q*q+a*a*pba->M_ncdm[n_ncdm]*pba->M_ncdm[n_ncdm]);
+          rho_q_ncdm += q*q*epsilon*pba->w_ncdm[n_ncdm][index_q]*pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
+        }
+        rho_q_ncdm *= -0.25*pba->factor_ncdm[n_ncdm]/pow(a,4);
+        norm_ncdm = ppw->pvecback[pba->index_bg_rho_ncdm1+n_ncdm]/rho_q_ncdm;
+
         for (index_q=0; index_q < ppw->pv->q_size_ncdm[n_ncdm]; index_q++) {
 
           q = pba->q_ncdm[n_ncdm][index_q];
 
           epsilon = sqrt(q*q+a*a*pba->M_ncdm[n_ncdm]*pba->M_ncdm[n_ncdm]);
 
-          ppw->pv->y[idx] = -0.25 * delta_ur * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
+          ppw->pv->y[idx] = -0.25 * delta_ur * norm_ncdm * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
 
-          ppw->pv->y[idx+1] =  -epsilon/3./q/k*theta_ur* pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
+          ppw->pv->y[idx+1] =  -epsilon/3./q/k*theta_ur* norm_ncdm * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
 
-          ppw->pv->y[idx+2] = -0.5 * shear_ur * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
+          /* Psi_2 = -F_2/4 dlnf0/dlnq with F_2 = 2 s_2 shear_ur in curved space (see the ur shear equation) */
+          ppw->pv->y[idx+2] = -0.5 * ppw->s_l[2] * shear_ur * norm_ncdm * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
 
-          ppw->pv->y[idx+3] = -0.25 * l3_ur * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
+          ppw->pv->y[idx+3] = -0.25 * l3_ur * norm_ncdm * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q];
 
           //Jump to next momentum bin:
           idx += (ppw->pv->l_max_ncdm[n_ncdm]+1);
@@ -6548,11 +6924,6 @@ int perturbations_initial_conditions(struct precision * ppr,
       l1_ur = -Phi0 * (5.*rho_r + 4.*rho_nu) / (4.*rho_nu);
       /* In TCA theta_b stands for the velocity (akak vorticity) of the fluid, hence 3.8 of 2410.03612. */
       theta_b = Phi0/(1.+R_Hu) * (5.*rho_r + 4.*rho_nu) / (4.*ppw->pvecback[pba->index_bg_rho_g]);
-      /* If not synchronous gauge we must add V to the velocities */
-      if (ppt->gauge == newtonian) {
-        l1_ur += V_init;
-        theta_b += V_init;
-      }
       /* Quadrupole of neutrinos, 3.7 of 2410.03612 */
       l2_ur = -Phi0 *k*_SQRT3_*ssqrt3 *(5./12*rho_r/rho_nu*tau+ cH/6.*tau*tau);
       /* l=3 is not excited for small k corresponding to q/sqrt(K) = 3, since in that case l_max = 2. */
@@ -6571,11 +6942,6 @@ int perturbations_initial_conditions(struct precision * ppr,
       /* Eq. 3.28, dipole of neutrinos */
       l1_ur = Phi0/8.*(k*k -2.*pba->K)*rho_r/rho_nu*tau*tau;
       /* Eq 3.31. In TCA theta_b stands for the velocity of the tight coupled fluid. It stays null. */
-      /* If not synchronous gauge we must add V to the velocities */
-      if (ppt->gauge == newtonian) {
-        l1_ur += V_init;
-        theta_b += V_init;
-      }
       /* Quadrupole of neutrinos Eq. 3.29 */
       l2_ur = -Phi0 *k*_SQRT3_*ssqrt3 *(5./12*rho_r/rho_nu*tau+ cH/6.*tau*tau);
       /* l=3 is not excited for small k corresponding to q/sqrt(K) = 3, since in that case l_max = 2. */
@@ -6596,7 +6962,8 @@ int perturbations_initial_conditions(struct precision * ppr,
 
     /* Gauge transformations */
 
-    /* From synchronous to Newtonian gauge, add V to the velocities */
+    /* From synchronous to Newtonian gauge, add V to the velocities (once:
+       the initial conditions above are all in synchronous gauge) */
     if (ppt->gauge == newtonian) {
       l1_ur += V_init;
       ppw->pv->y[ppw->pv->index_pt_theta_b] += V_init;
@@ -6629,7 +6996,18 @@ int perturbations_initial_conditions(struct precision * ppr,
       /* The hierarchy is only integrated in the optimal case. */
       for (n_ncdm=0; n_ncdm < pba->N_ncdm; n_ncdm++){
         for (index_q=0; index_q < ppw->pv->q_size_ncdm[n_ncdm]; index_q ++) {
-          ppw->pv->y[idx] = (-2.*_SQRT2_*l1_ur + 2./_SQRT3_*l3_ur)* (-0.25 * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q]);
+          /* In Newtonian gauge, l1_ur contains the boost by V_init, which
+             shifts the momentum of a massless particle by q n.V. That of a
+             massive one is shifted by epsilon n.V, so the dipole of each bin
+             gets epsilon/q times the boost (as in the Newtonian equation of
+             Psi_0 in perturbations_derivs()). */
+          l1_ncdm = l1_ur;
+          if (ppt->gauge == newtonian) {
+            q = pba->q_ncdm[n_ncdm][index_q];
+            epsilon = sqrt(q*q+a*a*pba->M_ncdm[n_ncdm]*pba->M_ncdm[n_ncdm]);
+            l1_ncdm += (epsilon/q-1.)*V_init;
+          }
+          ppw->pv->y[idx] = (-2.*_SQRT2_*l1_ncdm + 2./_SQRT3_*l3_ur)* (-0.25 * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q]);
           ppw->pv->y[idx+1] = (-2.*_SQRT2_/_SQRT3_*l2_ur + 2./_SQRT5_*l4_ur)* (-0.25 * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q]);
           ppw->pv->y[idx+2] = (-2./_SQRT3_*l3_ur)* (-0.25 * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q]);
           ppw->pv->y[idx+3] = (-2./_SQRT5_*l4_ur)* (-0.25 * pba->dlnf0_dlnq_ncdm[n_ncdm][index_q]);
@@ -7133,8 +7511,8 @@ int perturbations_approximations(
 
       /** - ----> (b.2.b) check whether tight-coupling approximation should be on */
 
-      if ((tau_c/tau_h < ppr->tight_coupling_trigger_tau_c_over_tau_h) &&
-          (tau_c/tau_k < ppr->tight_coupling_trigger_tau_c_over_tau_k)) {
+      if ((tau_c/tau_h < ppr->tight_coupling_trigger_tau_c_over_tau_h_vec) &&
+          (tau_c/tau_k < ppr->tight_coupling_trigger_tau_c_over_tau_k_vec)) {
         ppw->approx[ppw->index_ap_tca] = (int)tca_on;
       }
       else {
@@ -7185,8 +7563,8 @@ int perturbations_approximations(
       tau_c = 1./ppw->pvecthermo[pth->index_th_dkappa];
 
       /** - ----> (b.2.b) check whether tight-coupling approximation should be on */
-      if ((tau_c/tau_h < ppr->tight_coupling_trigger_tau_c_over_tau_h) &&
-          (tau_c/tau_k < ppr->tight_coupling_trigger_tau_c_over_tau_k)) {
+      if ((tau_c/tau_h < ppr->tight_coupling_trigger_tau_c_over_tau_h_ten) &&
+          (tau_c/tau_k < ppr->tight_coupling_trigger_tau_c_over_tau_k_ten)) {
         ppw->approx[ppw->index_ap_tca] = (int)tca_on;
       }
       else {
@@ -8143,8 +8521,10 @@ int perturbations_total_stress_energy(
         p_fld = w_fld*rho_fld;
         rho_fld_prime = -3*a_prime_over_a*(rho_fld+p_fld);
         p_fld_prime = w_prime_fld*rho_fld-3*a_prime_over_a*(1+w_fld)*p_fld;
-        rho_t = ppw->pvecback[pba->index_bg_rho_tot] - rho_fld;
-        p_t = ppw->pvecback[pba->index_bg_p_tot] - p_fld;
+        /* Match the species in ppw->rho_plus_p_tot and p_tot_prime.
+           SMG is in the metric equations and fld has yet to be added. */
+        rho_t = ppw->pvecback[pba->has_smg ? pba->index_bg_rho_tot_wo_smg : pba->index_bg_rho_tot] - rho_fld;
+        p_t = ppw->pvecback[pba->has_smg ? pba->index_bg_p_tot_wo_smg : pba->index_bg_p_tot] - p_fld;
         rho_t_prime = -3*a_prime_over_a*(rho_t+p_t);
         p_t_prime = ppw->pvecback[pba->index_bg_p_tot_prime]-p_fld_prime;
         /** Compute background quantities X,Y,Z and their derivatives. */
@@ -8596,7 +8976,7 @@ int perturbations_sources(
      class_test(
        fabs(check_einstein00)>ppr->tol_einstein00_reldev,
        ppt->error_message,
-       "The Einstein 00 equation is not satisfied at a=%e and k=%e. Try to set get_h_from_trace==FALSE to get a consistent evolution. Otherwise you can increase tol_einstein00_reldev if you can tolerate larger deviations to this equation.", a, k);
+       "The Einstein 00 equation is not satisfied at a=%e and k=%e. Check the integration accuracy and approximation settings.", a, k);
     }
 
     /** - --> compute quantities depending on approximation schemes */
@@ -9194,8 +9574,9 @@ int perturbations_sources(
 
         /* In Newtonian gauge, the source terms are in 2.26 of 2410.03612 or 35 of astro-ph/9709066 */
 
-        /* l=1 and m=1 source */
-        _set_source_(ppt->index_tp_vector_t1) = ppw->pvecmetric[ppw->index_mt_V_prime]*pvecthermo[pth->index_th_exp_m_kappa]
+        /* l=1 and m=1 source. V' is read from dy: ppw->pvecmetric holds the V' of the
+           last call to perturbations_derivs(), which need not be at this time. */
+        _set_source_(ppt->index_tp_vector_t1) = dy[ppw->pv->index_pt_V]*pvecthermo[pth->index_th_exp_m_kappa]
           +pvecthermo[pth->index_th_g]*theta_b;
         /* l=2 and m=1 source */
         _set_source_(ppt->index_tp_t2) = pvecthermo[pth->index_th_g] * P;
@@ -11341,11 +11722,15 @@ int perturbations_derivs(double tau,
 
     /** - ---> metric */
 
-    /** - ---> eta of synchronous gauge */
+    /** - ---> Synchronous gauge metric variables */
 
     if (ppt->gauge == synchronous) {
 
       dy[pv->index_pt_eta] = pvecmetric[ppw->index_mt_eta_prime];
+
+      if (ppt->get_h_from_trace == _TRUE_) {
+        dy[pv->index_pt_h_prime_from_trace] = pvecmetric[ppw->index_mt_h_prime_prime];
+      }
 
     }
 
@@ -11548,15 +11933,18 @@ int perturbations_derivs(double tau,
             -(l+2.)*k*cotKgen*y[pv->index_pt_l1_g+l-1]
             -pvecthermo[pth->index_th_dkappa]*y[pv->index_pt_l1_g+l-1];
 
+          /* Pitrou-Riazuelo closure relation using (10) of 2005.12119 with
+             m=1: (l+3), 1/(l-2) and m q/l, as for the tensor E and B, and
+             unlike the temperature closure above, which is (9) */
           l = pv->l_max_pol_g;
-          dy[pv->index_pt_E2+l-2] = twokappam[l] *(2.*l+1.)/(2.*l-1.)/(l-1.)*y[pv->index_pt_E2+l-3]
-            +q_m*2./l*y[pv->index_pt_B2+l-2]
-            -(l+2.)*k*cotKgen*y[pv->index_pt_E2+l-2]
+          dy[pv->index_pt_E2+l-2] = twokappam[l] *(2.*l+1.)/(2.*l-1.)/(l-2.)*y[pv->index_pt_E2+l-3]
+            +q_m/l*y[pv->index_pt_B2+l-2]
+            -(l+3.)*k*cotKgen*y[pv->index_pt_E2+l-2]
             -pvecthermo[pth->index_th_dkappa]*y[pv->index_pt_E2+l-2];
 
-          dy[pv->index_pt_B2+l-2] = twokappam[l] *(2.*l+1.)/(2.*l-1.)/(l-1.)*y[pv->index_pt_B2+l-3]
-            -q_m*2./l*y[pv->index_pt_E2+l-2]
-            -(l+2.)*k*cotKgen*y[pv->index_pt_B2+l-2]
+          dy[pv->index_pt_B2+l-2] = twokappam[l] *(2.*l+1.)/(2.*l-1.)/(l-2.)*y[pv->index_pt_B2+l-3]
+            -q_m/l*y[pv->index_pt_E2+l-2]
+            -(l+3.)*k*cotKgen*y[pv->index_pt_B2+l-2]
             -pvecthermo[pth->index_th_dkappa]*y[pv->index_pt_B2+l-2];
 
           break;
@@ -11609,16 +11997,21 @@ int perturbations_derivs(double tau,
     }
     /* RSA approximation */
     else {
-      /* If RSA is on we still need to integrate the baryons but we set \f$ v^{synch}_photons=0 \f$. */
+      /* If RSA is on we still need to integrate the baryons. The photon
+         multipoles average out in the Newtonian frame (Theta_l = 0 for l >= 1,
+         as in 2410.03612 and in perturbations_sources()), so that the photon
+         velocity is \f$ v^{synch}_photons = -V \f$ in synchronous gauge and
+         \f$ v^{newt}_photons = 0 \f$ in Newtonian gauge. The drag has the same
+         1/R_Hu as without RSA. */
       if (ppt->gauge == synchronous) {
 
         dy[pv->index_pt_theta_b] = -(1-3.*cb2)*a_prime_over_a*y[pv->index_pt_theta_b]
-          - pvecthermo[pth->index_th_dkappa]*(y[pv->index_pt_theta_b]-0.);
+          - pvecthermo[pth->index_th_dkappa]*(y[pv->index_pt_theta_b] + y[pv->index_pt_V])/R_Hu;
       }
       else if (ppt->gauge == newtonian) {
 
         dy[pv->index_pt_theta_b] = -(1-3.*cb2)*a_prime_over_a*y[pv->index_pt_theta_b]
-          - pvecthermo[pth->index_th_dkappa]*(y[pv->index_pt_theta_b] - y[pv->index_pt_V])
+          - pvecthermo[pth->index_th_dkappa]*y[pv->index_pt_theta_b]/R_Hu
           + pvecmetric[ppw->index_mt_V_prime]+(1.-3.*cb2)*a_prime_over_a*y[pv->index_pt_V];
       }
     }
@@ -11719,19 +12112,33 @@ int perturbations_derivs(double tau,
           epsilon = sqrt(q*q+a2*pba->M_ncdm[n_ncdm]*pba->M_ncdm[n_ncdm]);
           qk_div_epsilon = k*q/epsilon;
 
+          /* The metric terms: in synchronous gauge, the metric changes
+             the momentum by dq/dtau = -q h'_ij n^i n^j / 2 for any mass
+             (Ma & Bertschinger 1995, eq. 30), so its term is the massless
+             one times -1/4 dlnf0/dlnq, with k and not qk/epsilon (as in the
+             scalar and tensor ncdm equations). The Newtonian gauge follows
+             by the boost to the frame moving with V, which shifts the
+             momentum of each bin by epsilon n.V: Psi_0 gets epsilon/q
+             times the massless shift, and its derivative brings
+             (epsilon/q) V' and V d(epsilon/q)/dtau = V (a'/a) a^2 M^2/(q epsilon).
+             Both reduce to the ur equations for M -> 0. */
+
           if (ppt->gauge == synchronous) {
 
             /** - ----> ncdm density for given momentum bin */
 
             dy[idx] = -qk_div_epsilon*y[idx+1];
             dy[idx+1] = qk_div_epsilon/3.*(1*s_l[1]*y[idx]-2.*s_l[2]*y[idx+2])
-              +4.0/(3.0*_SQRT2_)*ssqrt3*(-qk_div_epsilon*y[pv->index_pt_V])*(-0.25*dlnf0_dlnq);//TBC
+              +4.0/(3.0*_SQRT2_)*ssqrt3*(-k*y[pv->index_pt_V])*(-0.25*dlnf0_dlnq);
           }
           else if (ppt->gauge == newtonian) {
 
             /** - ----> ncdm density for given momentum bin */
 
-            dy[idx] = -qk_div_epsilon*y[idx+1] -2.*_SQRT2_*pvecmetric[ppw->index_mt_V_prime]*(-0.25*dlnf0_dlnq);
+            dy[idx] = -qk_div_epsilon*y[idx+1]
+              -2.*_SQRT2_*(epsilon/q*pvecmetric[ppw->index_mt_V_prime]
+                           +a_prime_over_a*a2*pba->M_ncdm[n_ncdm]*pba->M_ncdm[n_ncdm]/(q*epsilon)*y[pv->index_pt_V])
+              *(-0.25*dlnf0_dlnq);
 
             dy[idx+1] = qk_div_epsilon/3.*(1*s_l[1]*y[idx]-2.*s_l[2]*y[idx+2]);
 

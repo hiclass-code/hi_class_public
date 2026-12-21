@@ -44,7 +44,8 @@ int get_gravity_coefficients_smg(
                                  double * c9, double * c10, double * c11, double * c12,
                                  double * c13, double * c14, double * c15, double * c16,
                                  double * res_p, double * cD_p, double * cB_p, double * cH_p,
-                                 double * c9_p, double * c10_p, double * c12_p, double * c13_p
+                                 double * c0_p, double * c9_p, double * c10_p, double * c12_p,
+                                 double * c13_p
                                  ){
 
   double a = pvecback[pba->index_bg_a];
@@ -86,6 +87,7 @@ int get_gravity_coefficients_smg(
     *cD_p  = pvecback[pba->index_bg_kinetic_D_over_phiphi_prime_smg];
     *cB_p  = pvecback[pba->index_bg_braiding_over_phi_prime_smg];
     *cH_p  = pvecback[pba->index_bg_beyond_horndeski_over_phi_prime_smg];
+    *c0_p  = pvecback[pba->index_bg_C0_prime_smg];
     *c9_p  = pvecback[pba->index_bg_C9_prime_smg];
     *c10_p = pvecback[pba->index_bg_C10_prime_smg];
     *c12_p = pvecback[pba->index_bg_C12_prime_smg];
@@ -114,10 +116,11 @@ int get_gravity_coefficients_smg(
     *c14 = pvecback[pba->index_bg_A14_smg];
     *c15 = pvecback[pba->index_bg_A15_smg];
     *c16 = pvecback[pba->index_bg_A16_smg];
-    *res_p = -a*(Hp + a*H);
+    *res_p = -a*(Hp + a*H*H);
     *cD_p  = pvecback[pba->index_bg_kinetic_D_prime_smg];
     *cB_p  = pvecback[pba->index_bg_braiding_prime_smg];
     *cH_p  = pvecback[pba->index_bg_beyond_horndeski_prime_smg];
+    *c0_p  = pvecback[pba->index_bg_A0_prime_smg];
     *c9_p  = pvecback[pba->index_bg_A9_prime_smg];
     *c10_p = pvecback[pba->index_bg_A10_prime_smg];
     *c12_p = pvecback[pba->index_bg_A12_prime_smg];
@@ -151,7 +154,6 @@ int perturbations_tests_smg(
   double k_min = ppt->k[ppt->index_md_scalars][0];
   double k_max = ppt->k[ppt->index_md_scalars][ppt->k_size[ppt->index_md_scalars]-1];
   double a_ini = ppr->a_ini_test_qs_smg;
-  int first_index_back;
   double tau;
   short approx_k_min, approx_k_max;
   double mass2_qs, mass2_qs_p, rad2_qs, friction_qs, slope_qs;
@@ -160,6 +162,22 @@ int perturbations_tests_smg(
   class_test(ppt->gauge == newtonian,
              ppt->error_message,
              "Asked for scalar modified gravity AND Newtonian gauge. Not yet implemented");
+
+  /* The 00 reconstruction divides by 2-alpha_B. Choose the evolution
+     equation before allocating any mode vectors. Scan the full background
+     since the stability extrema only cover the stability-test interval. */
+  if (ppt->has_scalars && !ppt->get_h_from_trace) {
+    const double initial_bra = pba->background_table[pba->index_bg_braiding_smg];
+    for (int i = 0; i < pba->bt_size; ++i) {
+      const double bra = pba->background_table[i*pba->bg_size + pba->index_bg_braiding_smg];
+      if (bra == 2. || (bra < 2.) != (initial_bra < 2.)) {
+        ppt->get_h_from_trace = _TRUE_;
+        fprintf(stderr, "WARNING: alpha_B reaches or crosses 2. Automatically enabling "
+                "get_h_from_trace = yes to avoid singular reconstruction of h' from Einstein 00.\n");
+        break;
+      }
+    }
+  }
 
   class_test(ppr->a_ini_test_qs_smg < ppr->a_ini_over_a_today_default,
              ppt->error_message,
@@ -173,6 +191,18 @@ int perturbations_tests_smg(
 
 
   if (ppt->method_qs_smg == automatic) {
+    /* Check the full history since alpha_H can vanish at either endpoint. */
+    if (ppt->has_scalars) {
+      for (int i = 0; i < pba->bt_size; ++i) {
+        if (pba->background_table[i*pba->bg_size + pba->index_bg_beyond_horndeski_smg] != 0.) {
+          fprintf(stderr, "WARNING: Automatic QS for beyond-Horndeski models (nonzero alpha_H) "
+                  "may require stricter thresholds than the defaults, especially for the Weyl potential. "
+                  "Check accuracy against method_qs_smg = fully_dynamic.\n");
+          break;
+        }
+      }
+    }
+
     /*
     * At least at some initial time (ppr->a_ini_test_qs_smg) all k modes
     * should have the same qs_smg approximation status. This time is by
@@ -193,32 +223,14 @@ int perturbations_tests_smg(
                ppt->error_message);
 
     //Approximation for k_min
-    perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                            ppr,
-                                            pba,
-                                            ppt,
-                                            k_min,
-                                            tau,
-                                            &mass2_qs,
-                                            &mass2_qs_p,
-                                            &rad2_qs,
-                                            &friction_qs,
-                                            &slope_qs,
-                                            &approx_k_min);
+    class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k_min, tau,
+               &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx_k_min),
+               ppt->error_message, ppt->error_message);
 
     //Approximation for k_max
-    perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                            ppr,
-                                            pba,
-                                            ppt,
-                                            k_max,
-                                            tau,
-                                            &mass2_qs,
-                                            &mass2_qs_p,
-                                            &rad2_qs,
-                                            &friction_qs,
-                                            &slope_qs,
-                                            &approx_k_max);
+    class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k_max, tau,
+               &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx_k_max),
+               ppt->error_message, ppt->error_message);
 
     class_test(approx_k_min != approx_k_max,
                ppt->error_message,
@@ -427,18 +439,9 @@ int perturbations_print_variables_smg(
   double x_prime_smg = ppw->pvecmetric[ppw->index_mt_x_prime_smg];
   double x_prime_prime_smg = ppw->pvecmetric[ppw->index_mt_x_prime_prime_smg];
 
-  perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                          ppr,
-                                          pba,
-                                          ppt,
-                                          k,
-                                          tau,
-                                          &mass2_qs,
-                                          &mass2_qs_p,
-                                          &rad2_qs,
-                                          &friction_qs,
-                                          &slope_qs,
-                                          &approx);
+  class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k, tau,
+             &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx),
+             ppt->error_message, ppt->error_message);
 
   /* Scalar field smg*/
   class_store_double(dataptr, x_smg, _TRUE_, storeidx);
@@ -470,6 +473,7 @@ int perturbations_print_variables_smg(
  */
 int perturbations_get_h_prime_ic_from_00_smg(
                                              struct background * pba,
+                                             struct perturbations * ppt,
                                              struct perturbations_workspace * ppw,
                                              double k,
                                              double eta,
@@ -486,7 +490,26 @@ int perturbations_get_h_prime_ic_from_00_smg(
   double p_smg = ppw->pvecback[pba->index_bg_p_smg];
   double kin = ppw->pvecback[pba->index_bg_kineticity_smg];
   double bra = ppw->pvecback[pba->index_bg_braiding_smg];
-  /* NOTE: this could be rewritten this equation with A and B variables */
+  class_test(bra == 2., pba->error_message,
+             "Cannot initialize h' from Einstein 00 at alpha_B = 2 for k=%g, a=%g.", k, a);
+  const int qs_flags[] = _VALUES_QS_SMG_FLAGS_;
+  if (qs_flags[ppw->approx[ppw->index_ap_qs_smg]]) {
+    /* There are no integrated field slots in QS. Initialise the metric
+     * from the radiation solution, as in the superhorizon QS test. */
+    ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] =
+      (2.*k*k*eta + 3.*a*a*delta_rho_tot/M2)/(a*H);
+    return _SUCCESS_;
+  }
+  if (ppt->use_pert_var_deltaphi_smg) {
+    const double *bg = ppw->pvecback;
+    const double Hc = a*H;
+    ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] = 4./(2.-bra)*(
+      1.5*delta_rho_tot*a/H/M2 + (1.+bg[pba->index_bg_beyond_horndeski_smg])*k*k*eta/Hc
+      - bg[pba->index_bg_C14_smg]*ppw->pv->y[ppw->pv->index_pt_x_prime_smg]
+      - (bg[pba->index_bg_C15_smg]*k*k/Hc + bg[pba->index_bg_C16_smg]*Hc)
+        *ppw->pv->y[ppw->pv->index_pt_x_smg]);
+    return _SUCCESS_;
+  }
   ppw->pv->y[ppw->pv->index_pt_h_prime_from_trace] = (-4. * pow(H, -1) * pow(k, 2) * eta / a - 6. * pow(H, -1) * pow(M2, -1) * delta_rho_tot * a + 2. * H * (3. * bra + kin) * ppw->pv->y[ppw->pv->index_pt_x_prime_smg] * a + (2. * bra * pow(k, 2) + (-18. + 15. * bra + 2. * kin) * rho_smg * pow(a, 2) + (-18. * DelM2 + 15. * bra * M2 + 2. * kin * M2) * rho_tot * pow(M2, -1) * pow(a, 2) + (-2. * DelM2 + bra * M2) * 9. * pow(M2, -1) * p_tot * pow(a, 2) + 9. * (-2. + bra) * p_smg * pow(a, 2)) * ppw->pv->y[ppw->pv->index_pt_x_smg]) * pow(-2. + bra, -1);
 
   return _SUCCESS_;
@@ -529,7 +552,7 @@ int perturbations_einstein_scalar_smg(
   double res, cD, cK, cB, cH;
   double c0, c1, c2, c3, c4, c5, c6, c7, c8;
   double c9, c10, c11, c12, c13, c14, c15, c16;
-  double c9_p, c10_p, c12_p, c13_p;
+  double c0_p, c9_p, c10_p, c12_p, c13_p;
   double res_p, cD_p, cB_p, cH_p;
 
   H = ppw->pvecback[pba->index_bg_H];
@@ -544,7 +567,7 @@ int perturbations_einstein_scalar_smg(
       & cD, & cK, & cB, & cH, & c0, & c1, & c2, & c3,
       & c4, & c5, & c6, & c7, & c8, & c9, & c10, & c11,
       & c12, & c13, & c14, & c15, & c16,  & res_p, & cD_p, & cB_p,
-      & cH_p, & c9_p, & c10_p, & c12_p, & c13_p
+      & cH_p, & c0_p, & c9_p, & c10_p, & c12_p, & c13_p
     ),
     ppt->error_message,
     ppt->error_message);
@@ -568,7 +591,7 @@ int perturbations_einstein_scalar_smg(
     they have been diagonalised (longer divergent expressions). */
     class_call(
       get_x_x_prime_qs_smg(
-        ppr, pba, ppt, ppw, k,
+        ppr, pba, ppt, ppw, y, k,
         & ppw->pvecmetric[ppw->index_mt_x_smg],
         & ppw->pvecmetric[ppw->index_mt_x_prime_smg]
       ),
@@ -598,32 +621,8 @@ int perturbations_einstein_scalar_smg(
     )/(2. - bra);
   }
 
-    /* eventually, infer radiation streaming approximation for
-       gamma and ur (this is exactly the right place to do it
-       because the result depends on h_prime) */
-
-  if (ppw->approx[ppw->index_ap_rsa] == (int)rsa_on) {
-
-    /* correction to the evolution of ur and g species in radiation streaming approximation due to non-negligible pressure at late-times */
-    ppw->pvecmetric[ppw->index_mt_rsa_p_smg] =
-    (
-      + (cK/M2 - cD)*ppw->delta_p
-      + 1./9.*(
-        - H*(c3*k2*pow(a*H,-2) + c2 + 2.*cD)*ppw->pvecmetric[ppw->index_mt_h_prime]/a
-        + res*pow(H,2)*(c7*k2*pow(a*H,-2) + c6)*ppw->pvecmetric[ppw->index_mt_x_smg]
-        + res*H*(2.*c5*k2*pow(a*H,-2) + c4)*ppw->pvecmetric[ppw->index_mt_x_prime_smg]/a
-      )
-      + 2./9.*(
-        + c3*pow(k2,2)*ppw->pvecmetric[ppw->index_mt_alpha]/a/H
-        + k2*(cD - c1)*ppw->pvecmetric[ppw->index_mt_eta]
-      )*pow(a,-2)
-    )/cD;
-
-    class_call(perturbations_rsa_delta_and_theta(ppr,pba,pth,ppt,k,y,a_prime_over_a,ppw->pvecthermo,ppw,ppt->error_message),
-      ppt->error_message,
-      ppt->error_message);
-  }
-
+  /* Include streaming dark radiation in the momentum before solving
+   * the coupled photon pressure and momentum constraints. */
   if ((pba->has_idr==_TRUE_)&&(ppw->approx[ppw->index_ap_rsa_idr] == (int)rsa_idr_on)) {
 
     class_call(perturbations_rsa_idr_delta_and_theta(ppr,pba,pth,ppt,k,y,a_prime_over_a,ppw->pvecthermo,ppw,ppt->error_message),
@@ -633,6 +632,59 @@ int perturbations_einstein_scalar_smg(
     ppw->rho_plus_p_theta += 4./3.*ppw->pvecback[pba->index_bg_rho_idr]*ppw->rsa_theta_idr;
   }
 
+  if (ppw->approx[ppw->index_ap_rsa] == (int)rsa_on) {
+
+    /* correction to the evolution of ur and g species in radiation streaming approximation due to non-negligible pressure at late-times */
+    ppw->pvecmetric[ppw->index_mt_rsa_p_smg] =
+    (
+      + (cK/M2 - cD)*ppw->delta_p
+      + 1./9.*(
+        - H*(c2 + 2.*cD)*ppw->pvecmetric[ppw->index_mt_h_prime]/a
+        + res*pow(H,2)*(c7*k2*pow(a*H,-2) + c6)*ppw->pvecmetric[ppw->index_mt_x_smg]
+        + res*H*(2.*c5*k2*pow(a*H,-2) + c4)*ppw->pvecmetric[ppw->index_mt_x_prime_smg]/a
+      )
+      + 2./9.*k2*(cD - c1)*ppw->pvecmetric[ppw->index_mt_eta]*pow(a,-2)
+    )/cD;
+
+    /* The remaining pressure correction is F eta', since
+     * 2 k^2 alpha - h' = 6 eta'. The RSA photon velocity itself depends
+     * on this pressure through reionisation. Evaluate eta' at zero
+     * correction, then solve P = P_base + F (eta'_0 - feedback P).
+     * Never use alpha left over from a previous RHS evaluation. */
+    if (c3 != 0. && ppr->radiation_streaming_approximation != rsa_null) {
+      const double base = ppw->pvecmetric[ppw->index_mt_rsa_p_smg];
+      const double momentum = ppw->rho_plus_p_theta;
+      const double density = ppw->delta_rho;
+      const double pressure = ppw->delta_p;
+      const double F = 2./3.*c3*k2/(a*a*a*H*cD);
+      double feedback = 0.;
+
+      ppw->pvecmetric[ppw->index_mt_rsa_p_smg] = 0.;
+      class_call(perturbations_rsa_delta_and_theta(ppr,pba,pth,ppt,k,y,a_prime_over_a,ppw->pvecthermo,ppw,ppt->error_message),
+                 ppt->error_message, ppt->error_message);
+      const double eta_prime_0 =
+        1.5*ppw->rho_plus_p_theta/k2/M2*a*a
+        - res*c0*a*H*ppw->pvecmetric[ppw->index_mt_x_smg]
+        - 0.5*res*cB*ppw->pvecmetric[ppw->index_mt_x_prime_smg];
+
+      /* Restore the totals before adding the final RSA contributions. */
+      ppw->rho_plus_p_theta = momentum;
+      ppw->delta_rho = density;
+      ppw->delta_p = pressure;
+      if (ppr->radiation_streaming_approximation == rsa_MD_with_reio) {
+        feedback = 27.*pow(a,4)*ppw->pvecback[pba->index_bg_rho_g]
+                   *ppw->pvecthermo[pth->index_th_dkappa]/(k2*k2*M2);
+      }
+      const double den = 1. + F*feedback;
+      class_test(den == 0. || !isfinite(den), ppt->error_message,
+                 "Singular RSA pressure correction at k=%g, a=%g.", k, a);
+      ppw->pvecmetric[ppw->index_mt_rsa_p_smg] = (base + F*eta_prime_0)/den;
+    }
+
+    class_call(perturbations_rsa_delta_and_theta(ppr,pba,pth,ppt,k,y,a_prime_over_a,ppw->pvecthermo,ppw,ppt->error_message),
+      ppt->error_message,
+      ppt->error_message);
+  }
 
   /* second equation involving total velocity */
   ppw->pvecmetric[ppw->index_mt_eta_prime] =
@@ -652,15 +704,20 @@ int perturbations_einstein_scalar_smg(
     - 2.*res*c14*H*ppw->pvecmetric[ppw->index_mt_x_prime_smg]/a;
 
 
+  /* alpha = (h'+6eta')/2k^2 */
+  ppw->pvecmetric[ppw->index_mt_alpha] =
+  (
+    + ppw->pvecmetric[ppw->index_mt_h_prime]
+    + 6.*ppw->pvecmetric[ppw->index_mt_eta_prime]
+  )/2./k2;
+
   /* third equation involving total pressure */
   ppw->pvecmetric[ppw->index_mt_h_prime_prime] =
   (
     - 9.*cK*ppw->delta_p*pow(a,2)/M2
     + 2.*c1*k2*ppw->pvecmetric[ppw->index_mt_eta]
-    + a*H*(
-      + c2 + c3*k2*pow(a*H,-2)
-    )*ppw->pvecmetric[ppw->index_mt_h_prime]
-    - 2.*c3*pow(k2,2)*ppw->pvecmetric[ppw->index_mt_alpha]/a/H
+    + a*H*c2*ppw->pvecmetric[ppw->index_mt_h_prime]
+    - 6.*c3*k2*ppw->pvecmetric[ppw->index_mt_eta_prime]/a/H
     - res*a*H*(
       + c4 + 2.*c5*k2*pow(a*H,-2)
     )*ppw->pvecmetric[ppw->index_mt_x_prime_smg]
@@ -677,13 +734,6 @@ int perturbations_einstein_scalar_smg(
       a*a*ppr->einstein00_friction*ppw->pvecmetric[ppw->index_mt_einstein00];
   }
 
-
-  /* alpha = (h'+6eta')/2k^2 */
-  ppw->pvecmetric[ppw->index_mt_alpha] =
-  (
-    + ppw->pvecmetric[ppw->index_mt_h_prime]
-    + 6.*ppw->pvecmetric[ppw->index_mt_eta_prime]
-  )/2./k2;
 
 
   /* eventually, infer first-order tight-coupling approximation for photon
@@ -726,16 +776,14 @@ int perturbations_einstein_scalar_smg(
     (
       + 9./2.*cB*ppw->delta_p*pow(a,2)/M2/res
       - c10*k2*ppw->pvecmetric[ppw->index_mt_eta]/res
-      - 2./3.*cH*pow(k2,2)*ppw->pvecmetric[ppw->index_mt_alpha]/a/H/res
-      + a*H/res*(
-        + 1./3.*cH*k2*pow(a*H,-2) - c9
-      )*ppw->pvecmetric[ppw->index_mt_h_prime]
-      + (
-        + c13*k2 + c12*pow(a*H,2)
-      )*ppw->pvecmetric[ppw->index_mt_x_smg]
-      + H*a*(
-        - c3*k2*pow(a*H,-2) + c11
-      )*ppw->pvecmetric[ppw->index_mt_x_prime_smg]
+      /* Combine h' - 2 k^2 alpha = -6 eta' and use the momentum
+       * constraint. The k^2 x' terms cancel because c3 = cB cH.
+       * This avoids subtracting large terms near a zero of x'. */
+      + 2.*cH*c0*k2*ppw->pvecmetric[ppw->index_mt_x_smg]
+      - 3.*cH*a*ppw->rho_plus_p_theta/(H*M2*res)
+      - a*H/res*c9*ppw->pvecmetric[ppw->index_mt_h_prime]
+      + (c13*k2 + c12*pow(a*H,2))*ppw->pvecmetric[ppw->index_mt_x_smg]
+      + H*a*c11*ppw->pvecmetric[ppw->index_mt_x_prime_smg]
     )/cD;
 
     class_test(isnan(ppw->pvecmetric[ppw->index_mt_x_prime_prime_smg]),
@@ -854,8 +902,7 @@ int perturbations_get_approximation_qs_smg(
   int qs_array_smg[] = _VALUES_QS_SMG_FLAGS_;
   double mass2_qs, mass2_qs_p, rad2_qs, friction_qs, slope_qs;
 
-  class_alloc(ppw->tau_scheme_qs_smg,sizeof(qs_array_smg)/sizeof(int)*sizeof(double),ppt->error_message);
-
+  double schedule[sizeof(qs_array_smg)/sizeof(int)] = {0.};
 
   /* Loop to anticipate the initial integration time if the qs_smg
      state is different from ppt->initial_approx_qs_smg. This uses
@@ -872,18 +919,9 @@ int perturbations_get_approximation_qs_smg(
 
     /* Main loop for antcipating the integration time */
     while (((tau_upper - tau_lower)/tau_lower > ppr->tol_tau_approx) && is_early_enough == _FALSE_) {
-      perturbations_qs_functions_at_tau_and_k_qs_smg(
-                                              ppr,
-                                              pba,
-                                              ppt,
-                                              k,
-                                              tau_upper,
-                                              &mass2_qs,
-                                              &mass2_qs_p,
-                                              &rad2_qs,
-                                              &friction_qs,
-                                              &slope_qs,
-                                              &approx);
+      class_call(perturbations_qs_functions_at_tau_and_k_qs_smg(ppr, pba, ppt, k, tau_upper,
+                 &mass2_qs, &mass2_qs_p, &rad2_qs, &friction_qs, &slope_qs, &approx),
+                 ppt->error_message, ppt->error_message);
       if (approx == ppt->initial_approx_qs_smg) {
         is_early_enough = _TRUE_;
       }
@@ -917,127 +955,52 @@ int perturbations_get_approximation_qs_smg(
   if ((ppt->method_qs_smg == automatic) || (ppt->method_qs_smg == fully_dynamic_debug) || (ppt->method_qs_smg == quasi_static_debug)) {
 
     int size_sample = ppr->n_max_qs_smg;
+    int size_array, size_scheme;
+    double * samples;
+    int * states;
 
-    double * tau_sample;
-    double * slope_sample;
-    int * approx_sample;
+    class_test(size_sample <= 0 || ppr->n_min_qs_smg <= 0 || *tau_ini >= tau_end,
+               ppt->error_message, "Invalid sampling range for the QS schedule.");
 
-    class_alloc(tau_sample,size_sample*sizeof(double),ppt->error_message);
-    class_alloc(slope_sample,size_sample*sizeof(double),ppt->error_message);
-    class_alloc(approx_sample,size_sample*sizeof(int),ppt->error_message);
+    /* Keep the samples and the compressed intervals in two work buffers.
+       The second compression can reuse the original sample storage. */
+    class_alloc(samples, 4*sizeof(double)*size_sample, ppt->error_message);
+    states = malloc(2*sizeof(int)*size_sample);
+    class_test_except(states == NULL, ppt->error_message, free(samples),
+                      "Could not allocate QS approximation states.");
+    double * tau_sample = samples;
+    double * slope_sample = tau_sample + size_sample;
+    double * tau_array = slope_sample + size_sample;
+    double * slope_array = tau_array + size_sample;
+    int * approx_sample = states;
+    int * approx_array = states + size_sample;
 
-    /**
-     * Input: background table
-     * Output: sample of the approx scheme and the decaying rate
-     * of the oscillations (slope)
-     **/
-    sample_approximation_qs_smg(
-            ppr,
-            pba,
-            ppt,
-            k,
-            *tau_ini,
-            tau_end,
-            tau_sample,
-            slope_sample,
-            approx_sample,
-            &size_sample
-            );
+    class_call_except(sample_approximation_qs_smg(ppr, pba, ppt, k, *tau_ini, tau_end,
+                                                 tau_sample, slope_sample, approx_sample, &size_sample),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
 
+    class_call_except(shorten_first_qs_smg(tau_sample, slope_sample, approx_sample, size_sample,
+                                         tau_array, slope_array, approx_array, &size_array, tau_end),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
 
-    double * tau_array;
-    double * slope_array;
-    int * approx_array;
-    int size_array = size_sample;
+    class_call_except(correct_with_slope_qs_smg(ppr, pba, ppt, *tau_ini, tau_end,
+                                              tau_array, slope_array, approx_array, size_array),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
 
-    class_alloc(tau_array,size_array*sizeof(double),ppt->error_message);
-    class_alloc(slope_array,size_array*sizeof(double),ppt->error_message);
-    class_alloc(approx_array,size_array*sizeof(int),ppt->error_message);
+    class_call_except(shorten_second_qs_smg(tau_array, approx_array, size_array,
+                                          tau_sample, approx_sample, &size_scheme),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
 
-    /**
-     * Input: sample of the time, slope and approximation scheme
-     *   at small time interval
-     * Output: arrays containing the time, the slope and the approximation
-     * scheme only when it changes
-     **/
-    shorten_first_qs_smg(
-            tau_sample,
-            slope_sample,
-            approx_sample,
-            size_sample,
-            tau_array,
-            slope_array,
-            approx_array,
-            &size_array,
-            tau_end
-            );
-
-    free(tau_sample);
-    free(slope_sample);
-    free(approx_sample);
-
-    /**
-     * Input: arrays with time, slope and approximation schemes
-     * Output: arrays with time and approximation scheme corrected with the slope
-     **/
-    correct_with_slope_qs_smg(
-            ppr,
-            pba,
-            ppt,
-            *tau_ini,
-            tau_end,
-            tau_array,
-            slope_array,
-            approx_array,
-            size_array
-            );
-
-    free(slope_array);
-
-    double * tau_scheme;
-    int * approx_scheme;
-    int size_scheme = size_array;
-
-    class_alloc(tau_scheme,size_scheme*sizeof(double),ppt->error_message);
-    class_alloc(approx_scheme,size_scheme*sizeof(int),ppt->error_message);
-
-    /**
-     * Input: arrays of time and approximation after correcting with the slope
-     *   (there is the possibility that the same number in approx_array is repeated)
-     * Output: shortened arrays of time and approximation
-     **/
-    shorten_second_qs_smg(
-            tau_array,
-            approx_array,
-            size_array,
-            tau_scheme,
-            approx_scheme,
-            &size_scheme
-            );
-
-    free(tau_array);
-    free(approx_array);
-
-    /**
-     * Input: real approx_scheme and tau_scheme
-     * Output: approx scheme (ppw->tau_scheme_qs_smg) adjusted to fit the implemented one
-     **/
-    fit_real_scheme_qs_smg(
-            tau_end,
-            approx_scheme,
-            tau_scheme,
-            size_scheme,
-            ppw->tau_scheme_qs_smg
-            );
-
-    free(tau_scheme);
-    free(approx_scheme);
-
-    //   // DEBUG: Initial and final times
-    //   printf("6 - Interval tau       = {%.1e, %.1e}\n", *tau_ini, tau_end);
-    //   printf("7 - k mode             = {%.1e}\n", k);
-
+    class_call_except(fit_real_scheme_qs_smg(tau_end, approx_sample, tau_sample,
+                                           size_scheme, schedule),
+                      ppt->error_message, ppt->error_message, free(states); free(samples));
+    free(states);
+    free(samples);
   }
+
+  /* Only publish a complete schedule. The caller frees it after building intervals. */
+  class_alloc(ppw->tau_scheme_qs_smg, sizeof(schedule), ppt->error_message);
+  memcpy(ppw->tau_scheme_qs_smg, schedule, sizeof(schedule));
 
   return _SUCCESS_;
 }
@@ -1101,6 +1064,141 @@ int perturbations_switch_approximation_qs_smg(
 }
 
 
+/* Both mass^2 and its conformal derivative are affine in k^2. */
+enum qs_column_smg {
+  qs_mass0, qs_mass2, qs_prime0, qs_prime2, qs_rad, qs_friction,
+  qs_slope0, qs_inv_aH, qs_columns
+};
+
+static int qs_coefficients_smg(struct background * pba, struct perturbations * ppt,
+                               double * pvecback, double * row) {
+  double delM2, M2, kin, bra, ten, run, beh;
+  double res, cD, cK, cB, cH;
+  double c0, c1, c2, c3, c4, c5, c6, c7, c8;
+  double c9, c10, c11, c12, c13, c14, c15, c16;
+  double c0_p, c9_p, c10_p, c12_p, c13_p;
+  double res_p, cD_p, cB_p, cH_p;
+  double a, H, rho_tot, p_tot, rho_smg, p_smg, rho_r;
+
+  a = pvecback[pba->index_bg_a];
+  H = pvecback[pba->index_bg_H];
+  rho_r = pvecback[pba->index_bg_rho_g];
+  if (pba->has_ur)
+    rho_r += pvecback[pba->index_bg_rho_ur];
+  rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
+  p_tot = pvecback[pba->index_bg_p_tot_wo_smg];
+  rho_smg = pvecback[pba->index_bg_rho_smg];
+  p_smg = pvecback[pba->index_bg_p_smg];
+
+  class_call(get_gravity_coefficients_smg(
+                  pba, ppt, pvecback,
+                  &delM2, &M2, &kin, &bra, &ten, &run, &beh, &res,
+                  &cD, &cK, &cB, &cH, &c0, &c1, &c2, &c3,
+                  &c4, &c5, &c6, &c7, &c8, &c9, &c10, &c11,
+                  &c12, &c13, &c14, &c15, &c16, &res_p, &cD_p, &cB_p,
+                  &cH_p, &c0_p, &c9_p, &c10_p, &c12_p, &c13_p
+                  ),
+             ppt->error_message, ppt->error_message);
+
+  const double gradient = c13 + 2.*c0*cH;
+  const double inv_aH2 = pow(a*H,-2);
+  row[qs_mass0] = -c12/cD;
+  row[qs_mass2] = -gradient*inv_aH2/cD;
+  row[qs_prime0] = (-c12_p + c12*cD_p/cD)/cD;
+  row[qs_prime2] = (-2.*cH*c0_p - c13_p + gradient*cD_p/cD - 2.*c0*cH_p
+                    - gradient*(rho_tot + rho_smg + 3.*p_tot + 3.*p_smg)*a/H)*inv_aH2/cD;
+  row[qs_rad] = 3.*pow(H,4)*pow(rho_r,-2)*pow(a*H,2);
+  row[qs_friction] = -c11/cD;
+  row[qs_slope0] = 1. - 2.*row[qs_friction] + 3.*(p_tot + p_smg)/(rho_tot + rho_smg);
+  row[qs_inv_aH] = 1./(a*H);
+  return _SUCCESS_;
+}
+
+/* Spline the coefficients in conformal time on the native background grid.
+   The second half of the allocation holds the spline second derivatives. */
+int perturbations_qs_table_init_smg(struct background * pba,
+                                    struct perturbations * ppt) {
+  if (ppt->method_qs_smg != automatic &&
+      ppt->method_qs_smg != fully_dynamic_debug &&
+      ppt->method_qs_smg != quasi_static_debug)
+    return _SUCCESS_;
+
+  /* The initial background row can have zero kinetic normalization
+     (e.g. a frozen canonical scalar). Leave that first interval to the
+     direct evaluator rather than splining through a singular endpoint. */
+  const int rows = pba->bt_size - 1;
+  if (rows < 3)
+    return _SUCCESS_;
+
+  const size_t size = (size_t)rows * qs_columns;
+  double * table;
+  class_alloc(table, 2*size*sizeof(double), ppt->error_message);
+  for (int i = 0; i < rows; ++i) {
+    double * row = table + i*qs_columns;
+    class_call_except(qs_coefficients_smg(pba, ppt, pba->background_table + (i+1)*pba->bg_size, row),
+                      ppt->error_message, ppt->error_message, free(table));
+    /* Singular coefficients outside the integration range must not
+       contaminate the spline. Fall back to direct evaluation in this case. */
+    for (int j = 0; j < qs_columns; ++j) {
+      if (!isfinite(row[j])) {
+        free(table);
+        return _SUCCESS_;
+      }
+    }
+  }
+  class_call_except(array_spline_table_lines(pba->tau_table + 1, rows, table, qs_columns,
+                                             table + size, _SPLINE_EST_DERIV_, ppt->error_message),
+                    ppt->error_message, ppt->error_message, free(table));
+  ppt->qs_table_smg = table;
+  return _SUCCESS_;
+}
+
+/* Only schedule scans use the shared table. Standalone diagnostics and
+   initial-condition tests evaluate the coefficients at the requested time. */
+static int perturbations_qs_evaluate_smg(
+    struct precision * ppr, struct background * pba, struct perturbations * ppt,
+    double k, double tau, double tau_fd, double * pvecback,
+    enum interpolation_method inter_mode, int * last_index,
+    double * mass2, double * mass2_p, double * rad2, double * friction,
+    double * slope, short * approx) {
+
+  double row[qs_columns];
+  const double k2 = k*k;
+  if (pvecback != NULL) {
+    class_call(background_at_tau(pba, tau, normal_info, inter_mode, last_index, pvecback),
+               pba->error_message, ppt->error_message);
+    class_call(qs_coefficients_smg(pba, ppt, pvecback, row),
+               ppt->error_message, ppt->error_message);
+  }
+  else {
+    double * table = ppt->qs_table_smg;
+    const int rows = pba->bt_size - 1;
+    double * spline = table + rows*qs_columns;
+    if (inter_mode == inter_normal) {
+      class_call(array_interpolate_spline(pba->tau_table + 1, rows, table, spline,
+                                          qs_columns, tau, last_index, row, qs_columns, ppt->error_message),
+                 ppt->error_message, ppt->error_message);
+    }
+    else {
+      class_call(array_interpolate_spline_growing_closeby(pba->tau_table + 1, rows, table, spline,
+                                                          qs_columns, tau, last_index, row, qs_columns, ppt->error_message),
+                 ppt->error_message, ppt->error_message);
+    }
+  }
+
+  *mass2 = row[qs_mass0] + k2*row[qs_mass2];
+  *mass2_p = row[qs_prime0] + k2*row[qs_prime2];
+  *rad2 = row[qs_rad]*(*mass2)/k2;
+  *friction = row[qs_friction];
+  *slope = -0.25*(row[qs_slope0] - (*mass2_p)/(*mass2)*row[qs_inv_aH]);
+  *approx = (tau <= tau_fd &&
+             *mass2 > pow(ppr->trigger_mass_qs_smg,2) &&
+             *rad2 > pow(ppr->trigger_rad_qs_smg,2));
+
+  return _SUCCESS_;
+}
+
+
 /**
  * Calculate the functions necessary for the qs_smg approximation
  * scheme at k and tau. The approximation value returned is
@@ -1138,106 +1236,19 @@ int perturbations_qs_functions_at_tau_and_k_qs_smg(
                                                    short *approx
                                                    ) {
 
-  /* Definition of local variables */
-  double mass2_qs, mass2_qs_p, rad2_qs, friction_qs, slope_qs;
   double tau_fd;
-  short proposal;
   double * pvecback;
-  int first_index_back;
+  int last_index = 0;
 
-  class_alloc(pvecback,pba->bg_size*sizeof(double),ppt->error_message);
-
-  class_call(background_at_tau(pba,
-                               tau,
-                               normal_info,
-                               inter_normal,
-                               &first_index_back,
-                               pvecback),
-             pba->error_message,
-             ppt->error_message);
-
-  class_call(background_tau_of_z(pba,
-                                ppr->z_fd_qs_smg,
-                                &tau_fd),
-            pba->error_message,
-            ppt->error_message);
-
-  double delM2, M2, kin, bra, ten, run, beh;
-  double res, cD, cK, cB, cH;
-  double c0, c1, c2, c3, c4, c5, c6, c7, c8;
-  double c9, c10, c11, c12, c13, c14, c15, c16;
-  double c9_p, c10_p, c12_p, c13_p;
-  double res_p, cD_p, cB_p, cH_p;
-  double x_prime_qs_smg_num, x_prime_qs_smg_den;
-  double a, H, rho_tot, p_tot, rho_smg, p_smg, rho_r;
-  double k2 = k*k;
-
-  a = pvecback[pba->index_bg_a];
-  H = pvecback[pba->index_bg_H];
-  rho_r = pvecback[pba->index_bg_rho_g] + pvecback[pba->index_bg_rho_ur];
-  rho_tot = pvecback[pba->index_bg_rho_tot_wo_smg];
-  p_tot = pvecback[pba->index_bg_p_tot_wo_smg];
-  rho_smg = pvecback[pba->index_bg_rho_smg];
-  p_smg = pvecback[pba->index_bg_p_smg];
-
-  class_call(
-          get_gravity_coefficients_smg(
-                  pba, ppt, pvecback,
-                  &delM2, &M2, &kin, &bra, &ten, &run, &beh, &res,
-                  &cD, &cK, &cB, &cH, &c0, &c1, &c2, &c3,
-                  &c4, &c5, &c6, &c7, &c8, &c9, &c10, &c11,
-                  &c12, &c13, &c14, &c15, &c16, &res_p, &cD_p, &cB_p,
-                  &cH_p, &c9_p, &c10_p, &c12_p, &c13_p
-                  ),
-          ppt->error_message,
-          ppt->error_message);
-
-
-  mass2_qs = -(c12 + c13*k2*pow(a*H,-2))/cD;
-
-  mass2_qs_p =
-    -(
-      +c12_p - c12*cD_p/cD
-      + (c13_p - c13*cD_p/cD + (rho_tot + rho_smg + 3.*p_tot + 3.*p_smg)*c13*a/H)*pow(a*H,-2)*k2
-    )/cD;
-
-  rad2_qs = 3.*mass2_qs*pow(H,4)*pow(rho_r,-2)*pow(a*H,2)/k2;
-
-  friction_qs = -(c11 - c3*k2*pow(a*H,-2))/cD;
-
-  slope_qs = -1./4.*(1. - 2.*friction_qs + 3.*(p_tot + p_smg)/(rho_tot + rho_smg) - mass2_qs_p/mass2_qs/a/H);
-
-  //     DEBUG: To debug uncomment this and define a convenient function of time for each of these quantities
-  //     double x = a;
-  //     mass2_qs = 1.5 + cos(10*_PI_*x);
-  //     rad2_qs = 1.;
-  //     friction_qs = 1.;
-  //     slope_qs = 1.;
-
-  *mass2 = mass2_qs;
-  *mass2_p = mass2_qs_p;
-  *rad2 = rad2_qs;
-  *friction = friction_qs;
-  *slope = slope_qs;
-
-  //Approximation
-  if ((mass2_qs > pow(ppr->trigger_mass_qs_smg,2)) && (rad2_qs > pow(ppr->trigger_rad_qs_smg,2))) {
-    proposal = _TRUE_;
-  }
-  else {
-    proposal = _FALSE_;
-  }
-  if (tau <= tau_fd) {
-    *approx = proposal;
-  }
-  else {
-    *approx = _FALSE_;
-  }
-
+  class_call(background_tau_of_z(pba, ppr->z_fd_qs_smg, &tau_fd),
+             pba->error_message, ppt->error_message);
+  class_alloc(pvecback, pba->bg_size*sizeof(double), ppt->error_message);
+  class_call_except(perturbations_qs_evaluate_smg(ppr, pba, ppt, k, tau, tau_fd,
+                                                  pvecback, inter_normal, &last_index,
+                                                  mass2, mass2_p, rad2, friction, slope, approx),
+                    ppt->error_message, ppt->error_message, free(pvecback));
   free(pvecback);
-
   return _SUCCESS_;
-
 }
 
 
@@ -1275,8 +1286,27 @@ int perturbations_verbose_qs_smg(
 
 
 /**
- * Assign the proper initial conditions when switching from
- * quasi_static to fully_dynamic in smg_qs.
+ * Refresh x and x' before leaving QS. Interpolated source evaluations can
+ * leave the metric workspace at an earlier time than the interval endpoint.
+ * Call while ppw->approx and the integration vector still describe the old interval.
+ */
+int perturbations_refresh_qs_smg(struct perturbations_parameters_and_workspace * ppaw,
+                                 double tau,
+                                 const int * pa_new) {
+  struct perturbations_workspace * ppw = ppaw->ppw;
+  const int qs_flags[] = _VALUES_QS_SMG_FLAGS_;
+  const int index_qs = ppw->index_ap_qs_smg;
+
+  if (qs_flags[ppw->approx[index_qs]] && !qs_flags[pa_new[index_qs]]) {
+    return perturbations_derivs(tau, ppw->pv->y, ppw->pv->dy, ppaw, ppaw->ppt->error_message);
+  }
+
+  return _SUCCESS_;
+}
+
+
+/**
+ * Transfer the scalar perturbation state across approximation switches.
  *
  * @param ppw              Input: pointer to perturbation workspace structure
  * @param ppv              Input/Output: pointer to perturbation vector structure
@@ -1291,13 +1321,30 @@ int perturbations_vector_init_qs_smg(
 
   int qs_array_smg[] = _VALUES_QS_SMG_FLAGS_;
 
-  //pass the values only if the order is correct
+  const int was_qs = qs_array_smg[pa_old[ppw->index_ap_qs_smg]];
+  const int is_qs = qs_array_smg[ppw->approx[ppw->index_ap_qs_smg]];
+  const struct perturbations_vector *old = ppw->pv;
 
-  if ((qs_array_smg[pa_old[ppw->index_ap_qs_smg]] == _TRUE_) && (qs_array_smg[ppw->approx[ppw->index_ap_qs_smg]] == _FALSE_)) {
+  /* CLASS switches one approximation at a time. At a QS transition only
+   * x and x' enter or leave the vector. Copy both contiguous ranges around
+   * them to retain all active hierarchies (photons, idr, ur and ncdm),
+   * independently of their current multipole and momentum truncations. */
+  if (was_qs != is_qs) {
+    const struct perturbations_vector *fd = is_qs ? old : ppv;
+    const int first = fd->index_pt_x_smg;
+    const int after = fd->index_pt_x_prime_smg + 1;
+
+    memcpy(ppv->y, old->y, first * sizeof(double));
+    memcpy(ppv->y + (is_qs ? first : after),
+           old->y + (was_qs ? first : after),
+           (fd->pt_size - after) * sizeof(double));
+  }
+
+  if (was_qs && !is_qs) {
     ppv->y[ppv->index_pt_x_smg] = ppw->pvecmetric[ppw->index_mt_x_smg];
     ppv->y[ppv->index_pt_x_prime_smg] = ppw->pvecmetric[ppw->index_mt_x_prime_smg];
   }
-  else if (qs_array_smg[ppw->approx[ppw->index_ap_qs_smg]] == _FALSE_) {
+  else if (!is_qs) {
     ppv->y[ppv->index_pt_x_smg] = ppw->pv->y[ppw->pv->index_pt_x_smg];
     ppv->y[ppv->index_pt_x_prime_smg] = ppw->pv->y[ppw->pv->index_pt_x_prime_smg];
   }
@@ -1307,41 +1354,110 @@ int perturbations_vector_init_qs_smg(
 
 
 /**
- * Return the scalar field perturbation and its derivative
- * in the QS regime.
- *
- * @param ppr              Input: pointer to precision structure
- * @param pba              Input: pointer to background structure
- * @param ppt              Input: pointer to perturbation structure
- * @param ppw              Input: pointer to perturbation workspace structure
- * @param k                Input: k mode
- * @param x_qs_smg         Output: quasi static scalar field
- * @param x_prime_qs_smg   Output: quasi static scalar field derivative
- * @return the error status
+ * Synchronous pressure derivative used by both QS constraints:
+ *   delta_p' = -source/3 - 2*weight*h'/9.
+ * For free radiation weight = rho_r and source = 4*aH*delta_rho_r + Q_r.
+ * Keep these separate from the radiation density in the QS switching test.
+ * As before, neglect baryon thermal pressure derivatives and any additional
+ * dark energy fluids. Streaming species use the pre-RSA source convention.
  */
-int get_x_x_prime_qs_smg(
-                         struct precision * ppr,
-                         struct background * pba,
-                         struct perturbations * ppt,
-                         struct perturbations_workspace * ppw,
-                         double k,
-                         double * x_qs_smg,
-                         double * x_prime_qs_smg
-                         ){
+static void qs_pressure_derivative_smg(const struct background *pba,
+                                       const struct perturbations_workspace *ppw,
+                                       const double *y, double k,
+                                       double *weight, double *source) {
+  const struct perturbations_vector *pv = ppw->pv;
+  const double *bg = ppw->pvecback;
+  const double a = bg[pba->index_bg_a];
+  const double aH = a*bg[pba->index_bg_H];
 
+  *weight = bg[pba->index_bg_rho_g];
+  if (pba->has_ur)
+    *weight += bg[pba->index_bg_rho_ur];
+  *source = ppw->rho_plus_p_theta_r + 4.*aH*ppw->delta_rho_r;
+
+  if (pba->has_idr) {
+    const double rho = bg[pba->index_bg_rho_idr];
+    *weight += rho;
+    if (ppw->approx[ppw->index_ap_rsa_idr] == (int)rsa_idr_off)
+      *source += rho*(4.*aH*y[pv->index_pt_delta_idr] + 4./3.*y[pv->index_pt_theta_idr]);
+  }
+  if (pba->has_dr) {
+    const int i = pv->index_pt_F0_dr;
+    *weight += bg[pba->index_bg_rho_dr];
+    *source += pow(pba->H0/(a*a),2)*(4.*aH*y[i] + k*y[i+1])
+      - a*pba->Gamma_dcdm*bg[pba->index_bg_rho_dcdm]*y[pv->index_pt_delta_dcdm];
+  }
+
+  if (!pba->has_ncdm) return;
+  int i = pv->index_pt_psi0_ncdm1;
+  for (int n=0; n<pba->N_ncdm; ++n) {
+    const double am2 = pow(a*pba->M_ncdm[n],2);
+    const double factor = pba->factor_ncdm[n]/pow(a,4);
+    const int stride = pv->l_max_ncdm[n]+1;
+    if (ppw->approx[ppw->index_ap_ncdmfa] == (int)ncdmfa_on) {
+      /* Differentiate delta_p = ca2 * delta_rho with the same closure
+       * as perturbations_total_stress_energy. D denotes d/d ln a.
+       * D pseudo_p = -7 pseudo_p + 3 integral(q^8/epsilon^5)/3. */
+      const double rho = bg[pba->index_bg_rho_ncdm1+n];
+      const double p = bg[pba->index_bg_p_ncdm1+n];
+      const double pseudo = bg[pba->index_bg_pseudo_p_ncdm1+n];
+      const double dp = pseudo-5.*p;
+      const double enthalpy = rho+p;
+      const double ca2 = -dp/(3.*enthalpy);
+      double moment = 0.;
+      for (int j=0; j<pba->q_size_ncdm_bg[n]; ++j) {
+        const double q = pba->q_ncdm_bg[n][j];
+        const double eps = sqrt(q*q+am2);
+        const double u = q*q/eps;
+        moment += pba->w_ncdm_bg[n][j]*u*u*u*u/eps;
+      }
+      const double dpseudo = -7.*pseudo + factor*moment;
+      const double dca2 = (5.*dp-dpseudo)/(3.*enthalpy) + 3.*ca2*(1.+ca2);
+      *weight += -0.75*dp;
+      *source += 3.*(ca2*enthalpy*y[i+1]
+                     + aH*(3.*ca2*(1.+ca2)-dca2)*rho*y[i]);
+      i += stride;
+    }
+    else {
+      /* Differentiate a^-4 q^4 Psi_0/epsilon at fixed comoving q.
+       * Retain the discrete metric source of the Boltzmann hierarchy
+       * instead of integrating by parts on a different momentum grid. */
+      double streaming = 0., metric = 0.;
+      for (int j=0; j<pv->q_size_ncdm[n]; ++j, i+=stride) {
+        const double q = pba->q_ncdm[n][j];
+        const double eps = sqrt(q*q+am2);
+        const double v = q/eps;
+        const double w = pba->w_ncdm[n][j]*q*q*q*v;
+        streaming += w*(aH*(5.-v*v)*y[i] + k*v*y[i+1]);
+        metric += w*pba->dlnf0_dlnq_ncdm[n][j];
+      }
+      *weight -= factor*metric/4.;
+      *source += factor*streaming;
+    }
+  }
+}
+
+/* Pressure sources are supplied separately so the initial radiation test
+ * does not read species hierarchies before they have been initialised. */
+static int solve_qs_smg(struct background *pba, struct perturbations *ppt,
+                        struct perturbations_workspace *ppw, double k,
+                        double pressure_weight, double pressure_source,
+                        double *x_qs_smg, double *x_prime_qs_smg) {
   double k2 = k*k;
-  double rho_r, p_tot, p_smg;
+  double rho_tot, rho_smg, p_tot, p_smg;
   double a, H, delM2, M2, kin, bra, ten, run, beh;
   double res, cD, cK, cB, cH;
   double c0, c1, c2, c3, c4, c5, c6, c7, c8;
   double c9, c10, c11, c12, c13, c14, c15, c16;
-  double c9_p, c10_p, c12_p, c13_p;
+  double c0_p, c9_p, c10_p, c12_p, c13_p;
   double res_p, cD_p, cB_p, cH_p;
+  double x_qs_smg_num, x_qs_smg_den;
   double x_prime_qs_smg_num, x_prime_qs_smg_den;
 
   a = ppw->pvecback[pba->index_bg_a];
   H = ppw->pvecback[pba->index_bg_H];
-  rho_r = ppw->pvecback[pba->index_bg_rho_g] + ppw->pvecback[pba->index_bg_rho_ur];
+  rho_tot = ppw->pvecback[pba->index_bg_rho_tot_wo_smg];
+  rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
   p_tot = ppw->pvecback[pba->index_bg_p_tot_wo_smg];
   p_smg = ppw->pvecback[pba->index_bg_p_smg];
 
@@ -1352,7 +1468,7 @@ int get_x_x_prime_qs_smg(
                   &cD, &cK, &cB, &cH, &c0, &c1, &c2, &c3,
                   &c4, &c5, &c6, &c7, &c8, &c9, &c10, &c11,
                   &c12, &c13, &c14, &c15, &c16, &res_p, &cD_p, &cB_p,
-                  &cH_p, &c9_p, &c10_p, &c12_p, &c13_p
+                  &cH_p, &c0_p, &c9_p, &c10_p, &c12_p, &c13_p
                   ),
           ppt->error_message,
           ppt->error_message);
@@ -1360,190 +1476,89 @@ int get_x_x_prime_qs_smg(
   /* This is the expression for the scalar field in the quasi static approximation */
   if (ppt->get_h_from_trace == _TRUE_) {
     /* Scalar field in QS with h' */
-    *x_qs_smg =
-      +1./res*(
-        -9./2.*cB*pow(a,2)*ppw->delta_p/M2
-        + c10*k2*ppw->pvecmetric[ppw->index_mt_eta]
-        + (c9*pow(a*H,2) - 1./3.*cH*k2)*ppw->pvecmetric[ppw->index_mt_h_prime]/a/H
-        + 2./3.*cH*pow(k2,2)*ppw->pvecmetric[ppw->index_mt_alpha]/a/H
-      )/(c13*k2 + c12*pow(a*H,2));
+    x_qs_smg_num =
+      - 9./2.*cB*pow(H,-2)*ppw->delta_p/M2
+      + c10*k2*pow(a*H,-2)*ppw->pvecmetric[ppw->index_mt_eta]
+      + 3.*cH*pow(H,-3)*pow(a,-1)*ppw->rho_plus_p_theta/M2
+      + c9*pow(a*H,-1)*ppw->pvecmetric[ppw->index_mt_h_prime];
+    
+    x_qs_smg_den = c12*res + (c13 + 2.*c0*cH)*pow(H,-2)*k2*res*pow(a,-2);
+
   }
   else {
     /* Scalar field in QS without h' */
-    *x_qs_smg =
-      1./res*(
-        +k2*(
-          +4.*(1. + beh)*cH*k2
-          - 3.*pow(a*H,2)*((2. - bra)*c10 + 4.*(1. + beh)*c9)
-        )*ppw->pvecmetric[ppw->index_mt_eta]
-        - 2.*(2. - bra)*cH*H*pow(k2,2)*a*ppw->pvecmetric[ppw->index_mt_alpha]
-        + 6.*(
-          +(cH*k2 - 3.*c9*pow(a*H,2))*ppw->delta_rho
-          + 9./4.*cB*(2. - bra)*pow(a*H,2)*ppw->delta_p
-        )*pow(a,2)/M2
-      )/(
-        +4.*c15*cH*pow(k2,2)
-        - k2*pow(a*H,2)*(3.*c13*(2. - bra) + 12.*c15*c9 - 4.*c16*cH)
-        - 3.*pow(a*H,4)*(c12*(2. - bra) + 4.*c16*c9)
-      );
+    x_qs_smg_num =
+      + ((c4*c9 + c12*cD)*(-1.)/4.*c9*pow(H,-2)*pow(M2,-1) + (4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*(-1.)/8.*c9*pow(H,-4)*k2*pow(M2,-1)*pow(a,-2))*ppw->delta_rho
+      + (-1.)/2.*c14*c9*cD*cH*pow(H,-4)*k2*pow(M2,-1)*ppw->rho_plus_p_shear*pow(a,-2)
+      + pressure_source*1./4.*c14*c9*cB*cD*pow(H,-3)*pow(M2,-1)*pow(a,-1)
+      + (((-2.)*c10 + bra*c10 + (-4.)*c9 + (-4.)*beh*c9)*(4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./48.*pow(H,-4)*pow(k2,2)*pow(a,-4) + (4.*c14*c9*cD*H*M2*c10_p + (-4.)*c10*c14*cD*H*M2*c9_p + (-4.)*c10*c14*cB*cD*pressure_weight*a + 2.*c10*c14*c9*cD*rho_tot*M2*a + 2.*c10*c14*c9*cD*rho_smg*M2*a + (-4.)*c10*c14*c2*c9*pow(H,2)*M2*a + (-2.)*c10*c4*c9*pow(H,2)*M2*a + bra*c10*c4*c9*pow(H,2)*M2*a + 8.*c1*c14*pow(c9,2)*pow(H,2)*M2*a + (-4.)*c4*pow(c9,2)*pow(H,2)*M2*a + (-4.)*beh*c4*pow(c9,2)*pow(H,2)*M2*a + (-2.)*c10*c12*cD*pow(H,2)*M2*a + bra*c10*c12*cD*pow(H,2)*M2*a + (-4.)*c12*c9*cD*pow(H,2)*M2*a + (-4.)*beh*c12*c9*cD*pow(H,2)*M2*a + 6.*c10*c14*c9*cD*M2*p_tot*a + 6.*c10*c14*c9*cD*M2*p_smg*a)*1./24.*pow(H,-4)*k2*pow(M2,-1)*pow(a,-3))*ppw->pvecmetric[ppw->index_mt_eta]
+      + (((-24.)*c5*c9*cB + 12.*bra*c5*c9*cB + 36.*c3*c9*pow(cB,2) + (-18.)*bra*c3*c9*pow(cB,2) + (-12.)*c13*cB*cD + 6.*bra*c13*cB*cD + (-6.)*c10*pow(cB,2)*cD + 3.*bra*c10*pow(cB,2)*cD + (-16.)*c14*c9*cD*cH + (-24.)*c0*cB*cD*cH + 12.*bra*c0*cB*cD*cH)*(-1.)/32.*pow(H,-4)*k2*pow(M2,-1)*pow(a,-2) + (4.*c14*cB*cD*H*M2*c9_p + (-4.)*c14*c9*cD*H*M2*cB_p + 4.*c14*pow(cB,2)*cD*pressure_weight*a + (-2.)*c14*c9*cB*cD*rho_tot*M2*a + (-2.)*c14*c9*cB*cD*rho_smg*M2*a + 4.*c14*c2*c9*cB*pow(H,2)*M2*a + 2.*c4*c9*cB*pow(H,2)*M2*a + (-1.)*bra*c4*c9*cB*pow(H,2)*M2*a + 2.*c12*cB*cD*pow(H,2)*M2*a + (-1.)*bra*c12*cB*cD*pow(H,2)*M2*a + (-8.)*c14*c9*cB*cD*pow(H,2)*M2*a + 4.*run*c14*c9*cB*cD*pow(H,2)*M2*a + (-8.)*c14*pow(c9,2)*cK*pow(H,2)*M2*a + (-6.)*c14*c9*cB*cD*M2*p_tot*a + (-6.)*c14*c9*cB*cD*M2*p_smg*a)*3./16.*pow(H,-4)*pow(M2,-2)*pow(a,-1))*ppw->delta_p
+      + (((-2.) + bra)*(4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./16.*cH*pow(H,-5)*k2*pow(M2,-1)*pow(a,-3) + (4.*c14*cD*cH*H*M2*c9_p + (-4.)*c14*c9*cD*H*M2*cH_p + 4.*c14*cB*cD*cH*pressure_weight*a + (-4.)*c14*c9*cD*cH*rho_tot*M2*a + (-4.)*c14*c9*cD*cH*rho_smg*M2*a + 12.*c14*c3*pow(c9,2)*pow(H,2)*M2*a + (-2.)*c10*c14*c9*cD*pow(H,2)*M2*a + 4.*c14*c2*c9*cH*pow(H,2)*M2*a + 2.*c4*c9*cH*pow(H,2)*M2*a + (-1.)*bra*c4*c9*cH*pow(H,2)*M2*a + 2.*c12*cD*cH*pow(H,2)*M2*a + (-1.)*bra*c12*cD*cH*pow(H,2)*M2*a + 8.*c14*c9*cD*cH*pow(H,2)*M2*a + 4.*run*c14*c9*cD*cH*pow(H,2)*M2*a + (-12.)*c14*c9*cD*cH*M2*p_tot*a + (-12.)*c14*c9*cD*cH*M2*p_smg*a)*(-1.)/8.*pow(H,-5)*pow(M2,-2)*pow(a,-2))*ppw->rho_plus_p_theta;
+
+    x_qs_smg_den = ((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*(4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./48.*pow(H,-4)*pow(k2,2)*res*pow(a,-4) + (4.*c12*c14*c9*cD*H*M2*res_p + 4.*c14*c9*cD*H*M2*c12_p*res + (-4.)*c12*c14*cD*H*M2*c9_p*res + (-4.)*c12*c14*cB*cD*pressure_weight*res*a + (-2.)*c12*c14*c9*cD*rho_tot*M2*res*a + (-2.)*c12*c14*c9*cD*rho_smg*M2*res*a + (-4.)*c12*c14*c2*c9*pow(H,2)*M2*res*a + (-2.)*c12*c4*c9*pow(H,2)*M2*res*a + bra*c12*c4*c9*pow(H,2)*M2*res*a + (-4.)*c16*c4*pow(c9,2)*pow(H,2)*M2*res*a + 4.*c14*c6*pow(c9,2)*pow(H,2)*M2*res*a + (-2.)*pow(c12,2)*cD*pow(H,2)*M2*res*a + bra*pow(c12,2)*cD*pow(H,2)*M2*res*a + (-4.)*c12*c16*c9*cD*pow(H,2)*M2*res*a + (-6.)*c12*c14*c9*cD*M2*p_tot*res*a + (-6.)*c12*c14*c9*cD*M2*p_smg*res*a)*1./24.*pow(H,-2)*pow(M2,-1)*pow(a,-1) + (8.*c13*c14*c9*cD*H*M2*res_p + 16.*c0*c14*c9*cD*cH*H*M2*res_p + 16.*c14*c9*cD*cH*H*M2*c0_p*res + 8.*c14*c9*cD*H*M2*c13_p*res + (-8.)*c13*c14*cD*H*M2*c9_p*res + (-16.)*c0*c14*cD*cH*H*M2*c9_p*res + 16.*c0*c14*c9*cD*H*M2*cH_p*res + (-8.)*c13*c14*cB*cD*pressure_weight*res*a + (-16.)*c0*c14*cB*cD*cH*pressure_weight*res*a + 4.*c13*c14*c9*cD*rho_tot*M2*res*a + 8.*c0*c14*c9*cD*cH*rho_tot*M2*res*a + 4.*c13*c14*c9*cD*rho_smg*M2*res*a + 8.*c0*c14*c9*cD*cH*rho_smg*M2*res*a + (-8.)*c13*c14*c2*c9*pow(H,2)*M2*res*a + (-4.)*c13*c4*c9*pow(H,2)*M2*res*a + 2.*bra*c13*c4*c9*pow(H,2)*M2*res*a + (-8.)*c12*c5*c9*pow(H,2)*M2*res*a + 4.*bra*c12*c5*c9*pow(H,2)*M2*res*a + (-48.)*c0*c14*c3*pow(c9,2)*pow(H,2)*M2*res*a + (-8.)*c15*c4*pow(c9,2)*pow(H,2)*M2*res*a + (-16.)*c16*c5*pow(c9,2)*pow(H,2)*M2*res*a + 8.*c14*c7*pow(c9,2)*pow(H,2)*M2*res*a + 12.*c12*c3*c9*cB*pow(H,2)*M2*res*a + (-6.)*bra*c12*c3*c9*cB*pow(H,2)*M2*res*a + 24.*c16*c3*pow(c9,2)*cB*pow(H,2)*M2*res*a + (-8.)*c12*c13*cD*pow(H,2)*M2*res*a + 4.*bra*c12*c13*cD*pow(H,2)*M2*res*a + 8.*c0*c10*c14*c9*cD*pow(H,2)*M2*res*a + (-8.)*c12*c15*c9*cD*pow(H,2)*M2*res*a + (-8.)*c13*c16*c9*cD*pow(H,2)*M2*res*a + (-2.)*c10*c12*cB*cD*pow(H,2)*M2*res*a + bra*c10*c12*cB*cD*pow(H,2)*M2*res*a + (-4.)*c10*c16*c9*cB*cD*pow(H,2)*M2*res*a + (-16.)*c0*c14*c2*c9*cH*pow(H,2)*M2*res*a + (-8.)*c0*c4*c9*cH*pow(H,2)*M2*res*a + 4.*bra*c0*c4*c9*cH*pow(H,2)*M2*res*a + (-16.)*c0*c12*cD*cH*pow(H,2)*M2*res*a + 8.*bra*c0*c12*cD*cH*pow(H,2)*M2*res*a + (-16.)*c0*c16*c9*cD*cH*pow(H,2)*M2*res*a + 12.*c13*c14*c9*cD*M2*p_tot*res*a + 24.*c0*c14*c9*cD*cH*M2*p_tot*res*a + 12.*c13*c14*c9*cD*M2*p_smg*res*a + 24.*c0*c14*c9*cD*cH*M2*p_smg*res*a)*1./48.*pow(H,-4)*k2*pow(M2,-1)*pow(a,-3);
+
   }
+
+  *x_qs_smg = x_qs_smg_num/x_qs_smg_den;
 
   /* scalar field derivative equation
    * In order to estimate it we followed this procedure:
    * - we calculated analytically the time derivative of the x_smg equation
-   * - we used delta_p' = delta_rho_r'/3 (radiation is the only component that contributes to delta_p')
-   * - we used the conservation equation for radiation to get rid of delta_rho_r'
+   * - we split delta_p' into its source and h' terms in qs_pressure_derivative_smg
    * - we used the Einstein equations to get rid of eta', h'', alpha'
    * The result is approximated when rsa is on since the velocity of radiation gets updated only after
    * this call in perturbations_einstein */
 
   if (ppt->get_h_from_trace == _TRUE_) {
   /* Numerator of the scalar field derivative in QS with h' */
-  x_prime_qs_smg_num =
-    +3.*(
-      +3.*(2.*c9*cK - cB*cD*(2. + run) - cD*(cB*res_p/res - cB_p)/a/H)
-      - 2.*cH*cK*pow(a*H,-2)*k2
-    )*ppw->delta_rho_r*a/H/M2
-    + 9.*(
-      +2.*cD*(cH*res_p/res - cH_p)/a/H + 6.*c3*c9
-      - cD*(cB + c10) + 3.*cD*cH*(1. + 2./3.*run - (p_tot + p_smg)*pow(H,-2))
-      - 2.*c3*cH*k2*pow(a*H,-2)
-    )*pow(H,-2)*ppw->rho_plus_p_theta_r/M2
-    + 18.*cD*cH*pow(a*H,-2)*k2*ppw->rho_plus_p_shear*a/H/M2
-    + 4.*k2*pow(a*H,-2)*(
-      +cH*(c1 - cD - ten*cD)*k2*pow(a*H,-2)
-      - 3./2.*(2.*c1*c9 - (c10*cD*res_p/res - cD*c10_p)/a/H)
-    )*a*H*ppw->pvecmetric[ppw->index_mt_eta]
-    + 3.*(
-      +2.*cD*(c9*res_p/res - c9_p)/a/H - 2.*c2*c9 + c9*cD
-      - cD*(2.*cB*rho_r/M2 - 3.*c9*(p_tot + p_smg))*pow(H,-2)
-      + 2./3.*cH*(c2 + 2.*cD + run*cD)*k2*pow(a*H,-2)
-    )*ppw->pvecmetric[ppw->index_mt_h_prime]
-    + 6.*a*H*res*(
-      +c6*c9 + cD*(c12_p/a/H - c12 - 3.*c12*(p_tot + p_smg)*pow(H,-2))
-      - (
-        +cD*(2.*c0*cH*res_p/res - c13_p - 2.*c0*cH_p)/a/H
-        + c9*(6.*c0*c3 - c7) - c0*c10*cD + c6*cH/3.
-        + 3.*c0*cD*cH*(1. + 2./3.*run - (p_tot + p_smg)*pow(H,-2))
-      )*k2*pow(a*H,-2)
-      + 1./3.*cH*(6.*c0*c3 - c7 + 2.*c8*cD)*pow(k2,2)*pow(a*H,-4)
-    )*(*x_qs_smg);
+  x_prime_qs_smg_num = (-3.)*cD*cH*pow(H,-3)*k2*pow(M2,-1)*ppw->rho_plus_p_shear*res*pow(a,-1) + pressure_source*3./2.*cB*cD*pow(H,-2)*pow(M2,-1)*res + (c10*cD*res_p + (-1.)*cD*c10_p*res + (-2.)*c1*c9*H*res*a)*(-1.)*pow(H,-2)*k2*ppw->pvecmetric[ppw->index_mt_eta]*pow(a,-2) + ((-2.)*cD*cH*H*res_p + 2.*cD*H*cH_p*res + cD*cH*rho_tot*res*a + cD*cH*rho_smg*res*a + (-6.)*c3*c9*pow(H,2)*res*a + c10*cD*pow(H,2)*res*a + (-4.)*cD*cH*pow(H,2)*res*a + (-2.)*run*cD*cH*pow(H,2)*res*a + 3.*cD*cH*p_tot*res*a + 3.*cD*cH*p_smg*res*a)*3./2.*pow(H,-4)*pow(M2,-1)*ppw->rho_plus_p_theta*pow(a,-1) + ((-2.)*c9*cD*H*M2*res_p + 2.*cD*H*M2*c9_p*res + 2.*cB*cD*pressure_weight*res*a + (-1.)*c9*cD*rho_tot*M2*res*a + (-1.)*c9*cD*rho_smg*M2*res*a + 2.*c2*c9*pow(H,2)*M2*res*a + (-3.)*c9*cD*M2*p_tot*res*a + (-3.)*c9*cD*M2*p_smg*res*a)*1./2.*pow(H,-2)*pow(M2,-1)*ppw->pvecmetric[ppw->index_mt_h_prime]*pow(a,-1) + ((2.*cD*cH*c0_p + cD*c13_p + 2.*c0*cD*cH_p + (-6.)*c0*c3*c9*H*a + c7*c9*H*a + c0*c10*cD*H*a)*(-1.)*pow(H,-2)*k2*pow(res,2)*pow(a,-2) + (cD*H*c12_p + (-1.)*c12*cD*rho_tot*a + (-1.)*c12*cD*rho_smg*a + c6*c9*pow(H,2)*a + (-3.)*c12*cD*p_tot*a + (-3.)*c12*cD*p_smg*a)*(-1.)*pow(H,-1)*pow(res,2))*ppw->pvecmetric[ppw->index_mt_x_smg] + (3.*cD*cH*pow(H,-3)*k2*pow(M2,-1)*res*pow(a,-1) + (cB*cD*res_p + (-1.)*cD*cB_p*res + (-2.)*cB*cD*H*res*a + run*cB*cD*H*res*a + (-2.)*c9*cK*H*res*a)*9./2.*pow(H,-2)*pow(M2,-1))*ppw->delta_p;
 
   /* Denominator of the scalar field derivative in QS with h' */
-  x_prime_qs_smg_den =
-    -6.*res*(
-      +c4*c9 + c12*cD
-      - k2*(
-        + 6.*cB*cD*(cH*res_p/res - cH_p)/a/H
-        - 12.*c9*(c5 - 3./2.*c3*cB)
-        - 3.*cD*(c10*cB + 2.*c13)
-        + 2.*c4*cH
-        + 3.*cB*cD*cH*(3. + 2.*run)
-        - 9.*cB*cD*cH*(p_tot + p_smg)*pow(H,-2)
-      )/6.*pow(a*H,-2)
-      - cH*pow(k2,2)*(2.*c5 - 3.*c3*cB + 2.*cD*cH)/3.*pow(a*H,-4)
-    );
+  x_prime_qs_smg_den = (c4*c9 + c12*cD)*pow(res,2) + (4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./2.*pow(H,-2)*k2*pow(res,2)*pow(a,-2);
+
   }
   else {
     /* Numerator of the scalar field derivative in QS without h' */
-    x_prime_qs_smg_num =
-      - 18.*(2. - bra)*cD*cH*pow(H,-3)*k2*ppw->rho_plus_p_shear/a/M2
-      + (2. - bra)*(
-        +6.*cH*cK*pow(H,-3)*k2/a
-        + 9.*(
-          + cD*(cB*res_p - cB_p*res)
-          + ((2. + run)*cB*cD - 2.*c9*cK)*H*res*a
-        )*pow(H,-2)/res
-      )*ppw->delta_rho_r/M2
-      + 9.*(2. - bra)*(
-        + 2.*c3*cH*pow(H,-4)*pow(a,-2)*k2
-        - (
-          + 2.*cD*H*(cH*res_p - cH_p*res)/a/res
-          + (6.*c3*c9 - c10*cD - cB*cD + 3.*cD*cH + 2.*run*cD*cH)*pow(H,2)
-          - 3.*cD*cH*(p_tot + p_smg)
-        )*pow(H,-4)
-      )/M2*ppw->rho_plus_p_theta_r
-      - (
-        + 12.*(c2 + 2.*cD + run*cD)*cH*pow(H,-3)*k2/a
-        + 18.*(
-          + 2.*cD*H*(c9*res_p/res - c9_p)
-          - 2.*cB*cD*rho_r*a/M2
-          + c9*(cD - 2.*c2)*pow(H,2)*a
-          + 3.*c9*cD*(p_tot + p_smg)*a
-        )*pow(H,-3)
-      )/M2*ppw->delta_rho
-      + (
-        + 4.*cH*(
-          + (2. - bra)*(cD + ten*cD - c1)
-          - 2.*(c2 + 2.*cD + run*cD)*(1. + beh)
-        )*pow(k2,2)*pow(a*H,-3)
-        - 6.*(
-          + (2. - bra)*(cD*(c10*res_p/res - c10_p)/a/H - 2.*c1*c9)
-          + 2.*(1. + beh)*(
-            + 2.*cD*(c9*res_p/res - c9_p)/a/H
-            + c9*(cD - 2.*c2)
-            - 2.*cB*cD*rho_r*pow(H,-2)/M2
-            + 3.*c9*cD*(p_tot + p_smg)*pow(H,-2)
-          )
-        )*k2/a/H
-      )*ppw->pvecmetric[ppw->index_mt_eta]
-      + (
-        + (
-          - (2. - bra)*(6.*c0*c3 - c7 + 2.*c8*cD)
-          + 4.*c15*(c2 + 2.*cD + run*cD)
-        )*2.*cH*pow(k2,2)*res*pow(a*H,-3)
-        + 6.*(
-          + cD*H*(
-            + 4.*c16*c9*res_p/res
-            - c12_p*(2. - bra)
-            - 4.*c16*c9_p
-          )/a
-          - 4.*c16*cB*cD*rho_r/M2
-          - 4.*c16*c2*c9*pow(H,2)
-          - c6*c9*(2. - bra)*pow(H,2)
-          + cD*((2. - bra)*c12 + 2.*c16*c9)*(pow(H,2) + 3.*(p_tot + p_smg))
-        )*res*a/H
-        + 2.*(
-          + 12.*cD*c15*(c9*res_p/res - c9_p)/H/a
-          - 12.*c15*cB*cD*rho_r/M2*pow(H,-2)
-          + 2.*(
-            + 3.*c15*c9*(cD - 2.*c2)
-            + 2.*cH*c16*(c2 + 2.*cD + run*cD)
-          )
-          + (2. - bra)*(
-            - 3.*cD*(2.*c0*cH_p - 2.*c0*cH*res_p/res + c13_p)/a/H
-            + 18.*c0*c3*c9 - 3.*c7*c9
-            - 3.*c0*c10*cD + c6*cH
-            + 6.*(3./2. + run)*c0*cD*cH
-          )
-          - 9.*cD*((2. - bra)*c0*cH - 2.*c15*c9)*(p_tot + p_smg)*pow(H,-2)
-        )*res*k2/a/H
-      )*(*x_qs_smg);
+    x_prime_qs_smg_num = (((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*(-1.)/2.*cD*cH*pow(H,-5)*pow(k2,2)*pow(M2,-1)*res*pow(a,-3) + ((-2.)*c12 + bra*c12 + (-4.)*c16*c9)*(-1.)/2.*cD*cH*pow(H,-3)*k2*pow(M2,-1)*res*pow(a,-1))*ppw->rho_plus_p_shear + ((-2.)*c12 + bra*c12 + (-4.)*c16*c9)*pressure_source*1./4.*cB*cD*pow(H,-2)*pow(M2,-1)*res + ((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*pressure_source*1./4.*cB*cD*pow(H,-4)*k2*pow(M2,-1)*res*pow(a,-2) + (((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*1./2.*cD*cH*pow(H,-5)*pow(k2,2)*pow(M2,-1)*res*pow(a,-3) + ((-6.)*c13*cB*cD*H*M2*res_p + 3.*bra*c13*cB*cD*H*M2*res_p + (-12.)*c0*cB*cD*cH*H*M2*res_p + 6.*bra*c0*cB*cD*cH*H*M2*res_p + (-12.)*cB*cD*cH*H*M2*c0_p*res + 6.*bra*cB*cD*cH*H*M2*c0_p*res + (-6.)*cB*cD*H*M2*c13_p*res + 3.*bra*cB*cD*H*M2*c13_p*res + (-12.)*c15*cB*cD*H*M2*c9_p*res + 6.*c13*cD*H*M2*cB_p*res + (-3.)*bra*c13*cD*H*M2*cB_p*res + 12.*c15*c9*cD*H*M2*cB_p*res + 12.*c0*cD*cH*H*M2*cB_p*res + (-6.)*bra*c0*cD*cH*H*M2*cB_p*res + (-12.)*c0*cB*cD*H*M2*cH_p*res + 6.*bra*c0*cB*cD*H*M2*cH_p*res + (-12.)*c15*pow(cB,2)*cD*pressure_weight*res*a + 6.*c15*c9*cB*cD*rho_tot*M2*res*a + 6.*c15*c9*cB*cD*rho_smg*M2*res*a + (-12.)*c15*c2*c9*cB*pow(H,2)*M2*res*a + 36.*c0*c3*c9*cB*pow(H,2)*M2*res*a + (-18.)*bra*c0*c3*c9*cB*pow(H,2)*M2*res*a + (-6.)*c7*c9*cB*pow(H,2)*M2*res*a + 3.*bra*c7*c9*cB*pow(H,2)*M2*res*a + (-6.)*c0*c10*cB*cD*pow(H,2)*M2*res*a + 3.*bra*c0*c10*cB*cD*pow(H,2)*M2*res*a + 12.*c13*cB*cD*pow(H,2)*M2*res*a + (-6.)*bra*c13*cB*cD*pow(H,2)*M2*res*a + (-6.)*run*c13*cB*cD*pow(H,2)*M2*res*a + 3.*bra*run*c13*cB*cD*pow(H,2)*M2*res*a + 24.*c15*c9*cB*cD*pow(H,2)*M2*res*a + (-12.)*run*c15*c9*cB*cD*pow(H,2)*M2*res*a + (-4.)*c12*cD*cH*pow(H,2)*M2*res*a + 2.*bra*c12*cD*cH*pow(H,2)*M2*res*a + (-8.)*c16*c9*cD*cH*pow(H,2)*M2*res*a + 24.*c0*cB*cD*cH*pow(H,2)*M2*res*a + (-12.)*bra*c0*cB*cD*cH*pow(H,2)*M2*res*a + (-12.)*run*c0*cB*cD*cH*pow(H,2)*M2*res*a + 6.*bra*run*c0*cB*cD*cH*pow(H,2)*M2*res*a + 12.*c13*c9*cK*pow(H,2)*M2*res*a + (-6.)*bra*c13*c9*cK*pow(H,2)*M2*res*a + 24.*c15*pow(c9,2)*cK*pow(H,2)*M2*res*a + 24.*c0*c9*cH*cK*pow(H,2)*M2*res*a + (-12.)*bra*c0*c9*cH*cK*pow(H,2)*M2*res*a + 18.*c15*c9*cB*cD*M2*p_tot*res*a + 18.*c15*c9*cB*cD*M2*p_smg*res*a)*1./4.*pow(H,-5)*k2*pow(M2,-2)*pow(a,-2) + ((-2.)*c12*cB*cD*H*M2*res_p + bra*c12*cB*cD*H*M2*res_p + (-2.)*cB*cD*H*M2*c12_p*res + bra*cB*cD*H*M2*c12_p*res + (-4.)*c16*cB*cD*H*M2*c9_p*res + 2.*c12*cD*H*M2*cB_p*res + (-1.)*bra*c12*cD*H*M2*cB_p*res + 4.*c16*c9*cD*H*M2*cB_p*res + (-4.)*c16*pow(cB,2)*cD*pressure_weight*res*a + 2.*c12*cB*cD*rho_tot*M2*res*a + (-1.)*bra*c12*cB*cD*rho_tot*M2*res*a + 2.*c16*c9*cB*cD*rho_tot*M2*res*a + 2.*c12*cB*cD*rho_smg*M2*res*a + (-1.)*bra*c12*cB*cD*rho_smg*M2*res*a + 2.*c16*c9*cB*cD*rho_smg*M2*res*a + (-4.)*c16*c2*c9*cB*pow(H,2)*M2*res*a + (-2.)*c6*c9*cB*pow(H,2)*M2*res*a + bra*c6*c9*cB*pow(H,2)*M2*res*a + 4.*c12*cB*cD*pow(H,2)*M2*res*a + (-2.)*bra*c12*cB*cD*pow(H,2)*M2*res*a + (-2.)*run*c12*cB*cD*pow(H,2)*M2*res*a + bra*run*c12*cB*cD*pow(H,2)*M2*res*a + 8.*c16*c9*cB*cD*pow(H,2)*M2*res*a + (-4.)*run*c16*c9*cB*cD*pow(H,2)*M2*res*a + 4.*c12*c9*cK*pow(H,2)*M2*res*a + (-2.)*bra*c12*c9*cK*pow(H,2)*M2*res*a + 8.*c16*pow(c9,2)*cK*pow(H,2)*M2*res*a + 6.*c12*cB*cD*M2*p_tot*res*a + (-3.)*bra*c12*cB*cD*M2*p_tot*res*a + 6.*c16*c9*cB*cD*M2*p_tot*res*a + 6.*c12*cB*cD*M2*p_smg*res*a + (-3.)*bra*c12*cB*cD*M2*p_smg*res*a + 6.*c16*c9*cB*cD*M2*p_smg*res*a)*3./4.*pow(H,-3)*pow(M2,-2))*ppw->delta_p + ((2.*c12*c9*cD*H*M2*res_p + 2.*c9*cD*H*M2*c12_p*res + (-2.)*c12*cD*H*M2*c9_p*res + (-2.)*c12*cB*cD*pressure_weight*res*a + (-1.)*c12*c9*cD*rho_tot*M2*res*a + (-1.)*c12*c9*cD*rho_smg*M2*res*a + (-2.)*c12*c2*c9*pow(H,2)*M2*res*a + 2.*c6*pow(c9,2)*pow(H,2)*M2*res*a + (-3.)*c12*c9*cD*M2*p_tot*res*a + (-3.)*c12*c9*cD*M2*p_smg*res*a)*1./2.*pow(H,-3)*pow(M2,-2) + (2.*c13*c9*cD*H*M2*res_p + 4.*c0*c9*cD*cH*H*M2*res_p + 4.*c9*cD*cH*H*M2*c0_p*res + 2.*c9*cD*H*M2*c13_p*res + (-2.)*c13*cD*H*M2*c9_p*res + (-4.)*c0*cD*cH*H*M2*c9_p*res + 4.*c0*c9*cD*H*M2*cH_p*res + (-2.)*c13*cB*cD*pressure_weight*res*a + (-4.)*c0*cB*cD*cH*pressure_weight*res*a + c13*c9*cD*rho_tot*M2*res*a + 2.*c0*c9*cD*cH*rho_tot*M2*res*a + c13*c9*cD*rho_smg*M2*res*a + 2.*c0*c9*cD*cH*rho_smg*M2*res*a + (-2.)*c13*c2*c9*pow(H,2)*M2*res*a + (-12.)*c0*c3*pow(c9,2)*pow(H,2)*M2*res*a + 2.*c7*pow(c9,2)*pow(H,2)*M2*res*a + 2.*c0*c10*c9*cD*pow(H,2)*M2*res*a + (-4.)*c0*c2*c9*cH*pow(H,2)*M2*res*a + 3.*c13*c9*cD*M2*p_tot*res*a + 6.*c0*c9*cD*cH*M2*p_tot*res*a + 3.*c13*c9*cD*M2*p_smg*res*a + 6.*c0*c9*cD*cH*M2*p_smg*res*a)*1./2.*pow(H,-5)*k2*pow(M2,-2)*pow(a,-2))*ppw->delta_rho + (((-2.)*c10*c12*cD*H*M2*res_p + bra*c10*c12*cD*H*M2*res_p + (-4.)*c12*c9*cD*H*M2*res_p + (-4.)*beh*c12*c9*cD*H*M2*res_p + 2.*c12*cD*H*M2*c10_p*res + (-1.)*bra*c12*cD*H*M2*c10_p*res + 4.*c16*c9*cD*H*M2*c10_p*res + (-2.)*c10*cD*H*M2*c12_p*res + bra*c10*cD*H*M2*c12_p*res + (-4.)*c9*cD*H*M2*c12_p*res + (-4.)*beh*c9*cD*H*M2*c12_p*res + 4.*c12*cD*H*M2*c9_p*res + 4.*beh*c12*cD*H*M2*c9_p*res + (-4.)*c10*c16*cD*H*M2*c9_p*res + 4.*c12*cB*cD*pressure_weight*res*a + 4.*beh*c12*cB*cD*pressure_weight*res*a + (-4.)*c10*c16*cB*cD*pressure_weight*res*a + 2.*c10*c12*cD*rho_tot*M2*res*a + (-1.)*bra*c10*c12*cD*rho_tot*M2*res*a + 2.*c12*c9*cD*rho_tot*M2*res*a + 2.*beh*c12*c9*cD*rho_tot*M2*res*a + 2.*c10*c16*c9*cD*rho_tot*M2*res*a + 2.*c10*c12*cD*rho_smg*M2*res*a + (-1.)*bra*c10*c12*cD*rho_smg*M2*res*a + 2.*c12*c9*cD*rho_smg*M2*res*a + 2.*beh*c12*c9*cD*rho_smg*M2*res*a + 2.*c10*c16*c9*cD*rho_smg*M2*res*a + 4.*c1*c12*c9*pow(H,2)*M2*res*a + (-2.)*bra*c1*c12*c9*pow(H,2)*M2*res*a + 4.*c12*c2*c9*pow(H,2)*M2*res*a + 4.*beh*c12*c2*c9*pow(H,2)*M2*res*a + (-4.)*c10*c16*c2*c9*pow(H,2)*M2*res*a + (-2.)*c10*c6*c9*pow(H,2)*M2*res*a + bra*c10*c6*c9*pow(H,2)*M2*res*a + 8.*c1*c16*pow(c9,2)*pow(H,2)*M2*res*a + (-4.)*c6*pow(c9,2)*pow(H,2)*M2*res*a + (-4.)*beh*c6*pow(c9,2)*pow(H,2)*M2*res*a + 6.*c10*c12*cD*M2*p_tot*res*a + (-3.)*bra*c10*c12*cD*M2*p_tot*res*a + 6.*c12*c9*cD*M2*p_tot*res*a + 6.*beh*c12*c9*cD*M2*p_tot*res*a + 6.*c10*c16*c9*cD*M2*p_tot*res*a + 6.*c10*c12*cD*M2*p_smg*res*a + (-3.)*bra*c10*c12*cD*M2*p_smg*res*a + 6.*c12*c9*cD*M2*p_smg*res*a + 6.*beh*c12*c9*cD*M2*p_smg*res*a + 6.*c10*c16*c9*cD*M2*p_smg*res*a)*(-1.)/6.*pow(H,-3)*k2*pow(M2,-1)*pow(a,-2) + ((-2.)*c10*c13*cD*H*M2*res_p + bra*c10*c13*cD*H*M2*res_p + (-4.)*c13*c9*cD*H*M2*res_p + (-4.)*beh*c13*c9*cD*H*M2*res_p + (-4.)*c0*c10*cD*cH*H*M2*res_p + 2.*bra*c0*c10*cD*cH*H*M2*res_p + (-8.)*c0*c9*cD*cH*H*M2*res_p + (-8.)*beh*c0*c9*cD*cH*H*M2*res_p + (-4.)*c10*cD*cH*H*M2*c0_p*res + 2.*bra*c10*cD*cH*H*M2*c0_p*res + (-8.)*c9*cD*cH*H*M2*c0_p*res + (-8.)*beh*c9*cD*cH*H*M2*c0_p*res + 2.*c13*cD*H*M2*c10_p*res + (-1.)*bra*c13*cD*H*M2*c10_p*res + 4.*c15*c9*cD*H*M2*c10_p*res + 4.*c0*cD*cH*H*M2*c10_p*res + (-2.)*bra*c0*cD*cH*H*M2*c10_p*res + (-2.)*c10*cD*H*M2*c13_p*res + bra*c10*cD*H*M2*c13_p*res + (-4.)*c9*cD*H*M2*c13_p*res + (-4.)*beh*c9*cD*H*M2*c13_p*res + 4.*c13*cD*H*M2*c9_p*res + 4.*beh*c13*cD*H*M2*c9_p*res + (-4.)*c10*c15*cD*H*M2*c9_p*res + 8.*c0*cD*cH*H*M2*c9_p*res + 8.*beh*c0*cD*cH*H*M2*c9_p*res + (-4.)*c0*c10*cD*H*M2*cH_p*res + 2.*bra*c0*c10*cD*H*M2*cH_p*res + (-8.)*c0*c9*cD*H*M2*cH_p*res + (-8.)*beh*c0*c9*cD*H*M2*cH_p*res + 4.*c13*cB*cD*pressure_weight*res*a + 4.*beh*c13*cB*cD*pressure_weight*res*a + (-4.)*c10*c15*cB*cD*pressure_weight*res*a + 8.*c0*cB*cD*cH*pressure_weight*res*a + 8.*beh*c0*cB*cD*cH*pressure_weight*res*a + (-2.)*c13*c9*cD*rho_tot*M2*res*a + (-2.)*beh*c13*c9*cD*rho_tot*M2*res*a + 2.*c10*c15*c9*cD*rho_tot*M2*res*a + (-4.)*c0*c9*cD*cH*rho_tot*M2*res*a + (-4.)*beh*c0*c9*cD*cH*rho_tot*M2*res*a + (-2.)*c13*c9*cD*rho_smg*M2*res*a + (-2.)*beh*c13*c9*cD*rho_smg*M2*res*a + 2.*c10*c15*c9*cD*rho_smg*M2*res*a + (-4.)*c0*c9*cD*cH*rho_smg*M2*res*a + (-4.)*beh*c0*c9*cD*cH*rho_smg*M2*res*a + 4.*c1*c13*c9*pow(H,2)*M2*res*a + (-2.)*bra*c1*c13*c9*pow(H,2)*M2*res*a + 4.*c13*c2*c9*pow(H,2)*M2*res*a + 4.*beh*c13*c2*c9*pow(H,2)*M2*res*a + (-4.)*c10*c15*c2*c9*pow(H,2)*M2*res*a + 12.*c0*c10*c3*c9*pow(H,2)*M2*res*a + (-6.)*bra*c0*c10*c3*c9*pow(H,2)*M2*res*a + (-2.)*c10*c7*c9*pow(H,2)*M2*res*a + bra*c10*c7*c9*pow(H,2)*M2*res*a + 8.*c1*c15*pow(c9,2)*pow(H,2)*M2*res*a + 24.*c0*c3*pow(c9,2)*pow(H,2)*M2*res*a + 24.*beh*c0*c3*pow(c9,2)*pow(H,2)*M2*res*a + (-4.)*c7*pow(c9,2)*pow(H,2)*M2*res*a + (-4.)*beh*c7*pow(c9,2)*pow(H,2)*M2*res*a + (-2.)*c0*pow(c10,2)*cD*pow(H,2)*M2*res*a + bra*c0*pow(c10,2)*cD*pow(H,2)*M2*res*a + (-4.)*c0*c10*c9*cD*pow(H,2)*M2*res*a + (-4.)*beh*c0*c10*c9*cD*pow(H,2)*M2*res*a + 8.*c0*c1*c9*cH*pow(H,2)*M2*res*a + (-4.)*bra*c0*c1*c9*cH*pow(H,2)*M2*res*a + 8.*c0*c2*c9*cH*pow(H,2)*M2*res*a + 8.*beh*c0*c2*c9*cH*pow(H,2)*M2*res*a + (-6.)*c13*c9*cD*M2*p_tot*res*a + (-6.)*beh*c13*c9*cD*M2*p_tot*res*a + 6.*c10*c15*c9*cD*M2*p_tot*res*a + (-12.)*c0*c9*cD*cH*M2*p_tot*res*a + (-12.)*beh*c0*c9*cD*cH*M2*p_tot*res*a + (-6.)*c13*c9*cD*M2*p_smg*res*a + (-6.)*beh*c13*c9*cD*M2*p_smg*res*a + 6.*c10*c15*c9*cD*M2*p_smg*res*a + (-12.)*c0*c9*cD*cH*M2*p_smg*res*a + (-12.)*beh*c0*c9*cD*cH*M2*p_smg*res*a)*(-1.)/6.*pow(H,-5)*pow(k2,2)*pow(M2,-1)*pow(a,-4))*ppw->pvecmetric[ppw->index_mt_eta] + ((4.*c12*cD*cH*H*M2*res_p + (-2.)*bra*c12*cD*cH*H*M2*res_p + 4.*cD*cH*H*M2*c12_p*res + (-2.)*bra*cD*cH*H*M2*c12_p*res + 8.*c16*cD*cH*H*M2*c9_p*res + (-4.)*c12*cD*H*M2*cH_p*res + 2.*bra*c12*cD*H*M2*cH_p*res + (-8.)*c16*c9*cD*H*M2*cH_p*res + 8.*c16*cB*cD*cH*pressure_weight*res*a + (-6.)*c12*cD*cH*rho_tot*M2*res*a + 3.*bra*c12*cD*cH*rho_tot*M2*res*a + (-8.)*c16*c9*cD*cH*rho_tot*M2*res*a + (-6.)*c12*cD*cH*rho_smg*M2*res*a + 3.*bra*c12*cD*cH*rho_smg*M2*res*a + (-8.)*c16*c9*cD*cH*rho_smg*M2*res*a + 12.*c12*c3*c9*pow(H,2)*M2*res*a + (-6.)*bra*c12*c3*c9*pow(H,2)*M2*res*a + 24.*c16*c3*pow(c9,2)*pow(H,2)*M2*res*a + (-2.)*c10*c12*cD*pow(H,2)*M2*res*a + bra*c10*c12*cD*pow(H,2)*M2*res*a + (-4.)*c10*c16*c9*cD*pow(H,2)*M2*res*a + 8.*c16*c2*c9*cH*pow(H,2)*M2*res*a + 4.*c6*c9*cH*pow(H,2)*M2*res*a + (-2.)*bra*c6*c9*cH*pow(H,2)*M2*res*a + 8.*c12*cD*cH*pow(H,2)*M2*res*a + (-4.)*bra*c12*cD*cH*pow(H,2)*M2*res*a + 4.*run*c12*cD*cH*pow(H,2)*M2*res*a + (-2.)*bra*run*c12*cD*cH*pow(H,2)*M2*res*a + 16.*c16*c9*cD*cH*pow(H,2)*M2*res*a + 8.*run*c16*c9*cD*cH*pow(H,2)*M2*res*a + (-18.)*c12*cD*cH*M2*p_tot*res*a + 9.*bra*c12*cD*cH*M2*p_tot*res*a + (-24.)*c16*c9*cD*cH*M2*p_tot*res*a + (-18.)*c12*cD*cH*M2*p_smg*res*a + 9.*bra*c12*cD*cH*M2*p_smg*res*a + (-24.)*c16*c9*cD*cH*M2*p_smg*res*a)*1./4.*pow(H,-4)*pow(M2,-2)*pow(a,-1) + ((-4.)*c13*cD*cH*H*M2*res_p + 2.*bra*c13*cD*cH*H*M2*res_p + (-8.)*c0*cD*pow(cH,2)*H*M2*res_p + 4.*bra*c0*cD*pow(cH,2)*H*M2*res_p + (-8.)*cD*pow(cH,2)*H*M2*c0_p*res + 4.*bra*cD*pow(cH,2)*H*M2*c0_p*res + (-4.)*cD*cH*H*M2*c13_p*res + 2.*bra*cD*cH*H*M2*c13_p*res + (-8.)*c15*cD*cH*H*M2*c9_p*res + 4.*c13*cD*H*M2*cH_p*res + (-2.)*bra*c13*cD*H*M2*cH_p*res + 8.*c15*c9*cD*H*M2*cH_p*res + (-8.)*c15*cB*cD*cH*pressure_weight*res*a + 2.*c13*cD*cH*rho_tot*M2*res*a + (-1.)*bra*c13*cD*cH*rho_tot*M2*res*a + 8.*c15*c9*cD*cH*rho_tot*M2*res*a + 4.*c0*cD*pow(cH,2)*rho_tot*M2*res*a + (-2.)*bra*c0*cD*pow(cH,2)*rho_tot*M2*res*a + 2.*c13*cD*cH*rho_smg*M2*res*a + (-1.)*bra*c13*cD*cH*rho_smg*M2*res*a + 8.*c15*c9*cD*cH*rho_smg*M2*res*a + 4.*c0*cD*pow(cH,2)*rho_smg*M2*res*a + (-2.)*bra*c0*cD*pow(cH,2)*rho_smg*M2*res*a + (-12.)*c13*c3*c9*pow(H,2)*M2*res*a + 6.*bra*c13*c3*c9*pow(H,2)*M2*res*a + (-24.)*c15*c3*pow(c9,2)*pow(H,2)*M2*res*a + 2.*c10*c13*cD*pow(H,2)*M2*res*a + (-1.)*bra*c10*c13*cD*pow(H,2)*M2*res*a + 4.*c10*c15*c9*cD*pow(H,2)*M2*res*a + (-8.)*c15*c2*c9*cH*pow(H,2)*M2*res*a + (-4.)*c7*c9*cH*pow(H,2)*M2*res*a + 2.*bra*c7*c9*cH*pow(H,2)*M2*res*a + (-8.)*c13*cD*cH*pow(H,2)*M2*res*a + 4.*bra*c13*cD*cH*pow(H,2)*M2*res*a + (-4.)*run*c13*cD*cH*pow(H,2)*M2*res*a + 2.*bra*run*c13*cD*cH*pow(H,2)*M2*res*a + (-16.)*c15*c9*cD*cH*pow(H,2)*M2*res*a + (-8.)*run*c15*c9*cD*cH*pow(H,2)*M2*res*a + (-16.)*c0*cD*pow(cH,2)*pow(H,2)*M2*res*a + 8.*bra*c0*cD*pow(cH,2)*pow(H,2)*M2*res*a + (-8.)*run*c0*cD*pow(cH,2)*pow(H,2)*M2*res*a + 4.*bra*run*c0*cD*pow(cH,2)*pow(H,2)*M2*res*a + 6.*c13*cD*cH*M2*p_tot*res*a + (-3.)*bra*c13*cD*cH*M2*p_tot*res*a + 24.*c15*c9*cD*cH*M2*p_tot*res*a + 12.*c0*cD*pow(cH,2)*M2*p_tot*res*a + (-6.)*bra*c0*cD*pow(cH,2)*M2*p_tot*res*a + 6.*c13*cD*cH*M2*p_smg*res*a + (-3.)*bra*c13*cD*cH*M2*p_smg*res*a + 24.*c15*c9*cD*cH*M2*p_smg*res*a + 12.*c0*cD*pow(cH,2)*M2*p_smg*res*a + (-6.)*bra*c0*cD*pow(cH,2)*M2*p_smg*res*a)*(-1.)/4.*pow(H,-6)*k2*pow(M2,-2)*pow(a,-3))*ppw->rho_plus_p_theta;
 
   /* Denominator of the scalar field derivative in QS without h' */
-  x_prime_qs_smg_den =
-    - 2.*cH*res*(2. - bra)*(2.*c5 - 3.*c3*cB + 2.*cD*cH)*pow(a*H,-4)*pow(k2,2)
-    + a*(
-      - 6.*cB*cD*(2. - bra)*(cH*res_p - cH_p*res)*H
-      + (2. - bra)*(
-        + 12.*c5*c9 - 18.*c3*c9*cB
-        + 6.*c13*cD + 3.*c10*cB*cD - 2.*c4*cH
-        - 3.*(3. + 2.*run)*cB*cD*cH
-        + 9.*cB*cD*cH*(p_tot + p_smg)*pow(H,-2)
-      )*res*a*pow(H,2)
-      - 8.*(c2 + 2.*cD + run*cD)*c14*cH*pow(H,2)*res*a
-    )*k2*pow(a*H,-4)
-    + 6.*(
-      - 4.*c14*cD*H*(c9*res_p - c9_p*res)
-      + 4.*c14*(cB*cD*rho_r/M2 + c2*c9*pow(H,2))*res*a
-      + (2. - bra)*(c4*c9 + c12*cD)*pow(H,2)*res*a
-      - 2.*c14*c9*cD*(pow(H,2) + 3.*(p_tot + p_smg))*res*a
-    )*pow(H,-2)/a;
+  x_prime_qs_smg_den = ((-2.)*c13 + bra*c13 + (-4.)*c15*c9 + (-4.)*c0*cH + 2.*bra*c0*cH)*(4.*c5*c9 + (-6.)*c3*c9*cB + 2.*c13*cD + c10*cB*cD + 4.*c0*cD*cH)*1./12.*pow(H,-4)*pow(k2,2)*pow(res,2)*pow(a,-4) + (4.*c12*c14*c9*cD*H*M2*res_p + 4.*c14*c9*cD*H*M2*c12_p*res + (-4.)*c12*c14*cD*H*M2*c9_p*res + (-4.)*c12*c14*cB*cD*pressure_weight*res*a + (-2.)*c12*c14*c9*cD*rho_tot*M2*res*a + (-2.)*c12*c14*c9*cD*rho_smg*M2*res*a + (-4.)*c12*c14*c2*c9*pow(H,2)*M2*res*a + (-2.)*c12*c4*c9*pow(H,2)*M2*res*a + bra*c12*c4*c9*pow(H,2)*M2*res*a + (-4.)*c16*c4*pow(c9,2)*pow(H,2)*M2*res*a + 4.*c14*c6*pow(c9,2)*pow(H,2)*M2*res*a + (-2.)*pow(c12,2)*cD*pow(H,2)*M2*res*a + bra*pow(c12,2)*cD*pow(H,2)*M2*res*a + (-4.)*c12*c16*c9*cD*pow(H,2)*M2*res*a + (-6.)*c12*c14*c9*cD*M2*p_tot*res*a + (-6.)*c12*c14*c9*cD*M2*p_smg*res*a)*1./6.*pow(H,-2)*pow(M2,-1)*res*pow(a,-1) + (8.*c13*c14*c9*cD*H*M2*res_p + 16.*c0*c14*c9*cD*cH*H*M2*res_p + 16.*c14*c9*cD*cH*H*M2*c0_p*res + 8.*c14*c9*cD*H*M2*c13_p*res + (-8.)*c13*c14*cD*H*M2*c9_p*res + (-16.)*c0*c14*cD*cH*H*M2*c9_p*res + 16.*c0*c14*c9*cD*H*M2*cH_p*res + (-8.)*c13*c14*cB*cD*pressure_weight*res*a + (-16.)*c0*c14*cB*cD*cH*pressure_weight*res*a + 4.*c13*c14*c9*cD*rho_tot*M2*res*a + 8.*c0*c14*c9*cD*cH*rho_tot*M2*res*a + 4.*c13*c14*c9*cD*rho_smg*M2*res*a + 8.*c0*c14*c9*cD*cH*rho_smg*M2*res*a + (-8.)*c13*c14*c2*c9*pow(H,2)*M2*res*a + (-4.)*c13*c4*c9*pow(H,2)*M2*res*a + 2.*bra*c13*c4*c9*pow(H,2)*M2*res*a + (-8.)*c12*c5*c9*pow(H,2)*M2*res*a + 4.*bra*c12*c5*c9*pow(H,2)*M2*res*a + (-48.)*c0*c14*c3*pow(c9,2)*pow(H,2)*M2*res*a + (-8.)*c15*c4*pow(c9,2)*pow(H,2)*M2*res*a + (-16.)*c16*c5*pow(c9,2)*pow(H,2)*M2*res*a + 8.*c14*c7*pow(c9,2)*pow(H,2)*M2*res*a + 12.*c12*c3*c9*cB*pow(H,2)*M2*res*a + (-6.)*bra*c12*c3*c9*cB*pow(H,2)*M2*res*a + 24.*c16*c3*pow(c9,2)*cB*pow(H,2)*M2*res*a + (-8.)*c12*c13*cD*pow(H,2)*M2*res*a + 4.*bra*c12*c13*cD*pow(H,2)*M2*res*a + 8.*c0*c10*c14*c9*cD*pow(H,2)*M2*res*a + (-8.)*c12*c15*c9*cD*pow(H,2)*M2*res*a + (-8.)*c13*c16*c9*cD*pow(H,2)*M2*res*a + (-2.)*c10*c12*cB*cD*pow(H,2)*M2*res*a + bra*c10*c12*cB*cD*pow(H,2)*M2*res*a + (-4.)*c10*c16*c9*cB*cD*pow(H,2)*M2*res*a + (-16.)*c0*c14*c2*c9*cH*pow(H,2)*M2*res*a + (-8.)*c0*c4*c9*cH*pow(H,2)*M2*res*a + 4.*bra*c0*c4*c9*cH*pow(H,2)*M2*res*a + (-16.)*c0*c12*cD*cH*pow(H,2)*M2*res*a + 8.*bra*c0*c12*cD*cH*pow(H,2)*M2*res*a + (-16.)*c0*c16*c9*cD*cH*pow(H,2)*M2*res*a + 12.*c13*c14*c9*cD*M2*p_tot*res*a + 24.*c0*c14*c9*cD*cH*M2*p_tot*res*a + 12.*c13*c14*c9*cD*M2*p_smg*res*a + 24.*c0*c14*c9*cD*cH*M2*p_smg*res*a)*1./12.*pow(H,-4)*k2*pow(M2,-1)*res*pow(a,-3);
+
   }
 
   *x_prime_qs_smg = x_prime_qs_smg_num/x_prime_qs_smg_den;
 
   return _SUCCESS_;
+}
+
+/**
+ * Return the scalar field perturbation and its derivative
+ * in the QS regime.
+ *
+ * @param ppr              Input: pointer to precision structure
+ * @param pba              Input: pointer to background structure
+ * @param ppt              Input: pointer to perturbation structure
+ * @param ppw              Input: pointer to perturbation workspace structure
+ * @param y                Current perturbation state
+ * @param k                Input: k mode
+ * @param x_qs_smg         Output: quasi static scalar field
+ * @param x_prime_qs_smg   Output: quasi static scalar field derivative
+ * @return the error status
+ */
+int get_x_x_prime_qs_smg(
+                         struct precision * ppr,
+                         struct background * pba,
+                         struct perturbations * ppt,
+                         struct perturbations_workspace * ppw,
+                         const double * y,
+                         double k,
+                         double * x_qs_smg,
+                         double * x_prime_qs_smg
+                         ){
+
+  double weight, source;
+  qs_pressure_derivative_smg(pba, ppw, y, k, &weight, &source);
+  return solve_qs_smg(pba, ppt, ppw, k, weight, source, x_qs_smg, x_prime_qs_smg);
 }
 
 
@@ -1581,24 +1596,33 @@ int sample_approximation_qs_smg(
   double tau = tau_ini;
   double delta_tau = (tau_end - tau_ini)/ppr->n_max_qs_smg;
   int count = 0;
+  int last_index = 0;
+  double tau_fd;
+  double * pvecback = NULL;
 
+  class_call(background_tau_of_z(pba, ppr->z_fd_qs_smg, &tau_fd),
+             pba->error_message, ppt->error_message);
+  if (ppt->qs_table_smg == NULL || tau_ini < pba->tau_table[1]) {
+    class_alloc(pvecback, pba->bg_size*sizeof(double), ppt->error_message);
+  }
 
-  /* Scan the time evolution and build several arrays containing
-  * interesting quantities for the quasi-static approximation */
-  while (tau < tau_end) {
+  while (tau < tau_end && count < *size_sample) {
 
-    perturbations_qs_functions_at_tau_and_k_qs_smg(
-            ppr,
-            pba,
-            ppt,
-            k,
-            tau,
-            &mass2_qs,
-            &mass2_qs_p,
-            &rad2_qs,
-            &friction_qs,
-            &slope_qs,
-            &approx);
+    /* Keep the original time grid and its first sample past the cutoff.
+       The remaining interval is fully dynamical and its slope is unused. */
+    if (tau > tau_fd) {
+      tau_sample[count] = tau;
+      slope_sample[count] = 0.;
+      approx_sample[count] = _FALSE_;
+      count++;
+      break;
+    }
+
+    class_call_except(perturbations_qs_evaluate_smg(ppr, pba, ppt, k, tau, tau_fd,
+                                                    pvecback, count == 0 ? inter_normal : inter_closeby,
+                                                    &last_index, &mass2_qs, &mass2_qs_p, &rad2_qs,
+                                                    &friction_qs, &slope_qs, &approx),
+                      ppt->error_message, ppt->error_message, free(pvecback));
 
     tau_sample[count] = tau;
     slope_sample[count] = slope_qs;
@@ -1613,6 +1637,7 @@ int sample_approximation_qs_smg(
 
   }
 
+  free(pvecback);
   *size_sample = count;
 
   return _SUCCESS_;
@@ -1675,7 +1700,8 @@ int shorten_first_qs_smg(
       for (j = last_switch; j < this_switch; j++) {
               slope_weighted += slope_sample[j]*(tau_sample[j+1] - tau_sample[j]);
       }
-      slope_array[count -1] = slope_weighted/(tau_sample[this_switch] - tau_sample[last_switch]);
+      const double duration = tau_sample[this_switch] - tau_sample[last_switch];
+      slope_array[count-1] = duration > 0. ? slope_weighted/duration : 0.;
       last_switch = this_switch;
     }
   }
@@ -1722,55 +1748,45 @@ int correct_with_slope_qs_smg(
                               int size_array
                               ) {
 
-  double * pvecback;
-  int first_index_back;
-  int i, j, count;
-  for (i = 1; i < size_array; i++) {
-    if ((approx_array[i-1] == 0) && (approx_array[i] == 1)) {
+  for (int i = 1; i < size_array; i++) {
+    if (approx_array[i-1] != 0 || approx_array[i] != 1)
+      continue;
 
-      // Routine to calculate the time interval necessary to relax the oscillations
-      class_alloc(pvecback,pba->bg_size*sizeof(double),ppt->error_message);
-      class_call(background_at_tau(pba,
-                                   tau_array[i],
-                                   short_info,
-                                   inter_normal,
-                                   &first_index_back,
-                                   pvecback),
-                 pba->error_message,
-                 ppt->error_message);
-
-      double a_final = pvecback[pba->index_bg_a] * pow(ppr->eps_s_qs_smg, -1./slope_array[i]);
-      double tau_final;
-
-      class_call(background_tau_of_z(pba,
-                                     1./a_final-1.,
-                                     &tau_final),
-                 pba->error_message,
-                 ppt->error_message);
-
-      double delta_tau = tau_final - tau_array[i];
-
-      // Adjust time and approx to take into account the oscillations
-      double next_tau;
-      if (i+1<size_array) {
-        next_tau = tau_array[i+1];
-      }
-      else {
-        next_tau = tau_end;
-      }
-
-      if (tau_array[i] + delta_tau < next_tau) {
-        tau_array[i] += delta_tau;
-      }
-      else {
-        approx_array[i] = 0;
-      }
-
-      free(pvecback);
+    /* Only decaying oscillations can settle into the QS solution. */
+    const double slope = slope_array[i];
+    if (!isfinite(slope) || slope <= 0.) {
+      approx_array[i] = 0;
+      continue;
     }
+
+    double z_start, tau_final;
+    const double next_tau = (i+1 < size_array) ? tau_array[i+1] : tau_end;
+    class_call(background_z_of_tau(pba, tau_array[i], &z_start),
+               pba->error_message, ppt->error_message);
+
+    /* a_final = a_start * eps^(-1/slope). Check the bound in log space
+       before taking the power or requesting a time beyond today. */
+    const double eps = ppr->eps_s_qs_smg;
+    if (!(eps > 0. && eps <= 1.) || -log(eps) >= slope*log1p(z_start)) {
+      approx_array[i] = 0;
+      continue;
+    }
+
+    const double z_final = (1. + z_start)*pow(eps, 1./slope) - 1.;
+    if (z_final <= 0.) {
+      approx_array[i] = 0;
+      continue;
+    }
+    class_call(background_tau_of_z(pba, z_final, &tau_final),
+               pba->error_message, ppt->error_message);
+
+    if (tau_final < next_tau)
+      tau_array[i] = MAX(tau_array[i], tau_final);
+    else
+      approx_array[i] = 0;
   }
 
-        return _SUCCESS_;
+  return _SUCCESS_;
 
 }
 
@@ -1939,6 +1955,199 @@ int fit_real_scheme_qs_smg(
 }
 
 
+/* External-field attractor in V_x. The radiation constraints have already
+ * been used to eliminate the metric sources, so the homogeneous coefficients
+ * are not simply -A11/D and -A12/D. Use the same equation for the early
+ * tachyon test and for all adiabatic and isocurvature amplitudes. */
+static void external_field_coefficients_smg(
+    const struct background *pba, const double *bg, double ic_regulator_smg,
+    double *friction_out, double *mass_out, double *A1_out) {
+  const double H = bg[pba->index_bg_H];
+  const double Omx = bg[pba->index_bg_rho_smg]/(H*H);
+  const double wx = bg[pba->index_bg_p_smg]/bg[pba->index_bg_rho_smg];
+  const double M2 = bg[pba->index_bg_M2_smg];
+  const double kin = bg[pba->index_bg_kineticity_smg];
+  const double bra = bg[pba->index_bg_braiding_smg];
+  const double Dd = bg[pba->index_bg_kinetic_D_smg];
+  const double cs2num = bg[pba->index_bg_cs2num_smg];
+  /* Preserve the Horndeski projection of the original ICs even for GLPV. */
+  const double A1 = bg[pba->index_bg_A1_smg] + 3.*bra*(
+      bg[pba->index_bg_beyond_horndeski_smg]*(1.+bg[pba->index_bg_M2_running_smg])
+      + bg[pba->index_bg_beyond_horndeski_prime_smg]/(bg[pba->index_bg_a]*H));
+  const double A4 = bg[pba->index_bg_A4_smg];
+  const double A6 = bg[pba->index_bg_A6_smg];
+  const double A9 = bg[pba->index_bg_A9_smg];
+  const double friction = (bra-2.)*bg[pba->index_bg_A11_smg] - 4.*A9*bg[pba->index_bg_A14_smg];
+  const double mass = (2.-bra)*bg[pba->index_bg_A12_smg] + 4.*A9*bg[pba->index_bg_A16_smg];
+
+  double reg_rescaled = ic_regulator_smg*(fabs(bra)+fabs(kin)+fabs(A1)); //rescale the regulator to be proportional to the alphas
+
+  double den1 = (2.*(-2 + bra)*(kin + A1));
+  if(reg_rescaled>0 && (fabs(den1)<reg_rescaled)) {
+    den1 = copysign(reg_rescaled,den1);
+  }
+
+  double B1_smg = (bra/Dd)*(bra/den1)*((-6 + kin)*A1 + A4);
+  B1_smg +=  (3*pow(bra,3))*(A1/Dd)/den1;
+  B1_smg += 2*(cs2num/Dd)*(3*bra*kin + pow(kin,2) - A4)/(2.*(-2. + bra)*(kin + A1));
+  B1_smg += 2*(2*A9*A4/Dd + (kin/Dd)*(A1*(2.*A9) - friction) - A1/Dd*friction)/den1;
+  B1_smg -= 2*(bra/Dd)*((kin*A1/(kin + A1) - 3*A1*(2.*A9)/(kin + A1) + A4/(kin + A1))/(2.*(-2 + bra)));
+
+  double den2 = (4.*(-2 + bra)*M2*(kin + A1));
+  if(reg_rescaled>0 && (fabs(den2)<reg_rescaled)) {
+    den2 = copysign(reg_rescaled,den2);
+  }
+
+  double B2_smg =  8*M2*(A9*A6/Dd + kin*mass/2./Dd);
+  B2_smg += 4*(A1/Dd)*(M2*mass + (2.*A9)*(12 - 12*Omx + M2*(-12 + kin + Omx*(3 - 9*wx))));
+  B2_smg += 2*(bra/Dd)*bra*(M2*A6 + A1*(12 - 12*Omx + M2*(-30 + kin + 6*Omx*(1 - 3*wx))));
+  B2_smg += 3*pow(bra,3)*M2*(A1/Dd)*(6 + Omx*(-1 + 3*wx));
+  B2_smg += 2*(cs2num/Dd)*(2*M2*pow(kin,2) - 2*M2*A6 + 3*kin*(8 - 8*Omx + M2*(-8 + Omx*(2 - 6*wx) + bra*(6 + Omx*(-1 + 3*wx)))));
+  B2_smg -= 2*(bra/Dd)*(2*M2*A6 + A1*(24 - 24*Omx + M2*(2*kin - 3*(8 + 2*Omx*(-1 + 3*wx) + (2.*A9)*(6 + Omx*(-1 + 3*wx))))));
+  B2_smg /= den2;
+
+  *friction_out = B1_smg;
+  *mass_out = B2_smg;
+  *A1_out = A1;
+}
+
+/* For h proportional to tau^n, the particular solution scales as tau^(n+1).
+ * The source normalisation here assumes a metric amplitude of 1/2. */
+static double calc_extfld_ampl_smg(const struct background *pba, const double *bg,
+                                   int nexpo, double ic_regulator_smg) {
+  double B1_smg, B2_smg, A1;
+  external_field_coefficients_smg(pba, bg, ic_regulator_smg, &B1_smg, &B2_smg, &A1);
+  const double kin = bg[pba->index_bg_kineticity_smg];
+  const double bra = bg[pba->index_bg_braiding_smg];
+  const double Dd = bg[pba->index_bg_kinetic_D_smg];
+  const double cs2num = bg[pba->index_bg_cs2num_smg];
+  const double Omx = bg[pba->index_bg_rho_smg]/pow(bg[pba->index_bg_H],2);
+  const double A2 = bg[pba->index_bg_A2_smg];
+  const double A9 = bg[pba->index_bg_A9_smg];
+  double den3 = ((2. * Omx)*(kin + A1));
+  double reg_rescaled = ic_regulator_smg*(fabs(bra)+fabs(kin)+fabs(A1))*Omx;
+  if(reg_rescaled>0 && (fabs(den3)<reg_rescaled)) {
+    den3 = copysign(reg_rescaled,den3);
+  }
+  double B3num_smg = ((-(((-2. + bra) * bra + 4 * A9) *
+  ((-2. + bra) * A1 - 2 * A2 + 2 * Dd * (-1. + nexpo))) +
+  cs2num * (-2 * (-2. + bra) * kin - 4 * A2 + 4 * Dd * (-1. + nexpo))) *
+  nexpo) / den3;
+
+  double B3denom_smg = 4*(Dd/Omx)*(-2 + bra);
+
+  double B3_smg = B3num_smg/B3denom_smg;
+
+  reg_rescaled = ic_regulator_smg*(fabs(B1_smg)+fabs(B2_smg));
+  double den4 = B1_smg + B2_smg + nexpo + B1_smg*nexpo + pow(nexpo,2);
+
+  if(reg_rescaled>0 && (fabs(den4)<reg_rescaled)) {
+    den4 = copysign(reg_rescaled,den4);
+  }
+
+  return -B3_smg/den4;
+}
+
+/* Superhorizon external-field solution in the delta_phi basis.
+ * In radiation domination h ~ tau^n, Hc = aH ~ 1/tau. Write u = delta_phi,
+ * v = u'/Hc. At leading order the 00 and trace equations give
+ *   P + (1+alpha_H) E = (2-alpha_B) n h/2 + 2 C14 v + 2 C16 u
+ *   -K P + C1 E = n [D(n-1)-C2] h + C4 v + C6 u
+ * with P = 9 delta_p/(M2 H^2), E = 2 k^2 eta/Hc^2 and K,D in field units.
+ * Eliminate (B P - C10 E)/2 in the scalar equation. No division by phi'. */
+struct field_ic_smg {
+  double friction, mass, source;
+};
+
+static int field_ic_coefficients_smg(const struct background *pba, const double *bg,
+                                     int n, struct field_ic_smg *ic, ErrorMsg error) {
+  const double K = bg[pba->index_bg_kineticity_over_phiphi_smg];
+  const double D = bg[pba->index_bg_kinetic_D_over_phiphi_smg];
+  const double B = bg[pba->index_bg_braiding_over_phi_smg];
+  const double bra = bg[pba->index_bg_braiding_smg];
+  const double F = 1. + bg[pba->index_bg_beyond_horndeski_smg];
+  const double C1 = bg[pba->index_bg_C1_smg];
+  const double C10 = bg[pba->index_bg_C10_smg];
+  const double det = C1 + F*K;
+  class_test(det == 0. || D == 0., error,
+             "Singular delta_phi attractor at a=%g (D=%g, determinant=%g).",
+             bg[pba->index_bg_a], D, det);
+  const double energy = (B*C1 - C10*K)/(2.*det);
+  const double trace = -(B*F + C10)/(2.*det);
+  ic->friction = -(bg[pba->index_bg_C11_smg] + 2.*energy*bg[pba->index_bg_C14_smg]
+                   + trace*bg[pba->index_bg_C4_smg])/D;
+  ic->mass = -(bg[pba->index_bg_C12_smg] + 2.*energy*bg[pba->index_bg_C16_smg]
+               + trace*bg[pba->index_bg_C6_smg])/D;
+  ic->source = n*(-bg[pba->index_bg_C9_smg] + energy*(2.-bra)/2.
+                  + trace*(D*(n-1.) - bg[pba->index_bg_C2_smg]))/D;
+  class_test(!isfinite(ic->source) || !isfinite(ic->friction) || !isfinite(ic->mass),
+             error, "Non-finite delta_phi attractor coefficients at a=%g.", bg[pba->index_bg_a]);
+  return _SUCCESS_;
+}
+
+/* Estimate the local time dependence of the driving term from the two
+ * bracketing background rows. The source need not scale as tau in field
+ * units (e.g. it scales as tau^4 for a thawing canonical field). */
+static int field_ic_source_smg(const struct background *pba, const double *bg, int n,
+                               struct field_ic_smg *ic, double *slope, double *deriv,
+                               ErrorMsg error) {
+  const double loga = log(bg[pba->index_bg_a]);
+  int lo = 0, hi = pba->bt_size-1;
+  while (hi-lo > 1) {
+    int mid = lo + (hi-lo)/2;
+    if (pba->loga_table[mid] <= loga) lo = mid;
+    else hi = mid;
+  }
+  struct field_ic_smg left, right;
+  class_call(field_ic_coefficients_smg(pba, bg, n, ic, error), error, error);
+  class_call(field_ic_coefficients_smg(pba, pba->background_table + lo*pba->bg_size, n, &left, error), error, error);
+  class_call(field_ic_coefficients_smg(pba, pba->background_table + hi*pba->bg_size, n, &right, error), error, error);
+  const double step = pba->loga_table[hi]-pba->loga_table[lo];
+  *deriv = (right.source-left.source)/step;
+  *slope = (left.source != 0. && right.source != 0. && signbit(left.source)==signbit(right.source))
+    ? (log(fabs(right.source))-log(fabs(left.source)))/step : NAN;
+  return _SUCCESS_;
+}
+
+static int set_external_field_ic_smg(struct precision *ppr, struct background *pba,
+                                     struct perturbations *ppt, struct perturbations_workspace *ppw,
+                                     double tau, int n, double h, int add) {
+  const double *bg = ppw->pvecback;
+  const double Hc = bg[pba->index_bg_a]*bg[pba->index_bg_H];
+  double u, up;
+  if (ppt->use_pert_var_deltaphi_smg) {
+    struct field_ic_smg ic;
+    double slope, deriv;
+    class_call(field_ic_source_smg(pba, bg, n, &ic, &slope, &deriv, ppt->error_message),
+               ppt->error_message, ppt->error_message);
+    /* At a source zero use S(a) = S0 + dS/dln(a) (a/a0-1), rather
+     * than a singular logarithmic derivative. Solve each power separately. */
+    const int linear = !isfinite(slope);
+    u = up = 0.;
+    for (int j=0; j <= linear; ++j) {
+      const double q = n + (linear ? j : slope);
+      const double source = linear ? (j ? deriv : ic.source-deriv) : ic.source;
+      if (source == 0.) continue;
+      double den = q*(q-1.+ic.friction) + ic.mass;
+      const double floor = ppr->pert_ic_regulator_smg*(fabs(ic.friction)+fabs(ic.mass));
+      if (fabs(den) < floor) den = copysign(floor,den);
+      class_test(den == 0., ppt->error_message, "Resonant delta_phi attractor for n=%d.", n);
+      const double term = h*source/den;
+      u += term;
+      up += Hc*q*term;
+    }
+  }
+  else {
+    u = 2.*h*tau*calc_extfld_ampl_smg(pba, bg, n, ppr->pert_ic_regulator_smg);
+    up = (n+1)*Hc*u;
+  }
+  const int ix = ppw->pv->index_pt_x_smg;
+  const int ip = ppw->pv->index_pt_x_prime_smg;
+  ppw->pv->y[ix] = u + (add ? ppw->pv->y[ix] : 0.);
+  ppw->pv->y[ip] = up + (add ? ppw->pv->y[ip] : 0.);
+  return _SUCCESS_;
+}
+
 /**
  * Adiabatic initial conditions.
  *
@@ -1992,22 +2201,19 @@ int perturbations_adiabatic_ic_smg(
 
   double a,a_prime_over_a;
 
-  double dt=0., Omx=0., wx=0., kin=0., bra=0., bra_p=0., dbra=0., ten=0., run=0., M2=0.,DelM2=0.;
-  double Dd=0., cs2num=0., cs2num_p=0.;
-  double l1=0.,l2=0., l3=0., l4=0.,l5=0.,l6=0.,l7=0.,l8=0.,l2_p=0., l8_p=0.;
-  double B1_smg, B2_smg, B3_smg, B3num_smg, B3denom_smg, amplitude;
+  double dt=0., Omx=0., kin=0., bra=0., bra_p=0., ten=0., run=0., M2=0.,DelM2=0.;
+  double cs2num=0., cs2num_p=0.;
+  double amplitude;
   double rho_smg=0., rho_tot=0., p_tot=0., p_smg=0., H=0.,Hprime=0;
   double g1=0., g2=0., g3=0.;
-  double x_smg=0.,xp_smg=0.,delta_rho_r=0.;
+  double x_smg=0.,xp_smg=0.;
 
   int qs_array_smg[] = _VALUES_QS_SMG_FLAGS_;
-  int nexpo;
-
-  a_prime_over_a = ppw->pvecback[pba->index_bg_H]*a;
 
   H = ppw->pvecback[pba->index_bg_H];
   Hprime = ppw->pvecback[pba->index_bg_H_prime];
   a = ppw->pvecback[pba->index_bg_a];
+  a_prime_over_a = a*H;
   rho_tot = ppw->pvecback[pba->index_bg_rho_tot_wo_smg];
   p_tot = ppw->pvecback[pba->index_bg_p_tot_wo_smg];
 
@@ -2021,27 +2227,14 @@ int perturbations_adiabatic_ic_smg(
   rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
   p_smg = ppw->pvecback[pba->index_bg_p_smg];
 
-  wx = p_smg/rho_smg;
   Omx = rho_smg/pow(H,2);
   kin = ppw->pvecback[pba->index_bg_kineticity_smg];
   bra = ppw->pvecback[pba->index_bg_braiding_smg];
   bra_p = ppw->pvecback[pba->index_bg_braiding_prime_smg];
-  dbra= bra_p/(a*H) ; //Read in log(a) diff of braiding
   run = ppw->pvecback[pba->index_bg_M2_running_smg];
   ten = ppw->pvecback[pba->index_bg_tensor_excess_smg];
-  l1 = ppw->pvecback[pba->index_bg_lambda_1_smg];
-  l2 = ppw->pvecback[pba->index_bg_lambda_2_smg];
-  l3 = ppw->pvecback[pba->index_bg_lambda_3_smg];
-  l4 = ppw->pvecback[pba->index_bg_lambda_4_smg];
-  l5 = ppw->pvecback[pba->index_bg_lambda_5_smg];
-  l6 = ppw->pvecback[pba->index_bg_lambda_6_smg];
-  l7 = ppw->pvecback[pba->index_bg_lambda_7_smg];
-  l8 = ppw->pvecback[pba->index_bg_lambda_8_smg];
-  l2_p = ppw->pvecback[pba->index_bg_lambda_2_prime_smg];
-  l8_p = ppw->pvecback[pba->index_bg_lambda_8_prime_smg];
   cs2num = ppw->pvecback[pba->index_bg_cs2num_smg];
   cs2num_p = ppw->pvecback[pba->index_bg_cs2num_prime_smg];
-  Dd = ppw->pvecback[pba->index_bg_kinetic_D_smg];
   M2 = ppw->pvecback[pba->index_bg_M2_smg];
   DelM2 = ppw->pvecback[pba->index_bg_delta_M2_smg];//M2-1
 
@@ -2110,9 +2303,9 @@ int perturbations_adiabatic_ic_smg(
         // We assume that M*^2>0 and D>0 which are tested for in the background routine.
         // Doing this gives wrong ICs, but it's better than segmentation faults.
 
-        // declare additional vars for grac attr initial conditions
-        double A_x_smg, A_v_nu_smg, A_sigma_nu_smg, A1_eta_smg, A2_eta_smg;
-        double n_nosource_smg, n_fastest_smg, dnv, dnh, dn, eps_smg;
+        /* Gravitating-attractor initial conditions. */
+        double A_v_nu_smg, A_sigma_nu_smg, A1_eta_smg, A2_eta_smg;
+        double dnv, dnh, dn;
         double c0, c1, c2, c3, c0hp, c1hp, c2hp, c0vp, c1vp, c2vp;
         double sols[3];
         double den1,den2, ic_regulator_smg;
@@ -2432,21 +2625,30 @@ int perturbations_adiabatic_ic_smg(
 
     if (ppt->pert_initial_conditions_smg == ext_field_attr) {
 
-      nexpo=2; // h = C tau^2
-
-      calc_extfld_ampl_smg(nexpo,  kin, bra, dbra, run, ten, DelM2, Omx, wx,
-                      l1, l2, l3, l4, l5, l6,l7,l8, cs2num, Dd, ppr->pert_ic_regulator_smg,
-                    &amplitude);
-
-      ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*ktau_two*tau*(ppr->curvature_ini);
-      ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
-
+      class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, 2,
+                                            0.5*ktau_two*ppr->curvature_ini, _FALSE_),
+                 ppt->error_message, ppt->error_message);
 
       if(ppt->perturbations_verbose > 5)
         printf("Mode k=%e: Adiabatic mode ext_field_attr IC for smg: ",k);
 
     }
     // End external-field attractor ICs
+
+    /* The gravitating eigenmode and the clock prescriptions specify a
+     * displacement in time. Apply it only to these modes, before the 00
+     * constraint. The external-field solution already gives the field. */
+    if (ppt->use_pert_var_deltaphi_smg &&
+        (ppt->pert_initial_conditions_smg == gravitating_attr ||
+         ppt->pert_initial_conditions_smg == single_clock ||
+         ppt->pert_initial_conditions_smg == kin_only)) {
+      const double phi_p = ppw->pvecback[pba->index_bg_phi_prime_smg];
+      const double phi_pp = ppw->pvecback[pba->index_bg_phi_prime_prime_smg];
+      const int ix = ppw->pv->index_pt_x_smg;
+      const int ip = ppw->pv->index_pt_x_prime_smg;
+      ppw->pv->y[ip] = -phi_pp*ppw->pv->y[ix] - phi_p*ppw->pv->y[ip];
+      ppw->pv->y[ix] *= -phi_p;
+    }
 
     x_smg = ppw->pv->y[ppw->pv->index_pt_x_smg];
     xp_smg = ppw->pv->y[ppw->pv->index_pt_x_prime_smg];
@@ -2490,38 +2692,70 @@ int perturbations_adiabatic_ic_smg(
     rho_plus_p_theta = 4. / 3. * rho_r * ppw->pv->y[ppw->pv->index_pt_theta_g];
     rho_plus_p_theta_r = rho_plus_p_theta;
 
-    // Below QS equations are copied from perturbations_einstein: make sure any changes there are reflected
-    // QS-IC-change
+    if (ppt->use_pert_var_deltaphi_smg) {
+      /* Use the evolution solver with the same leading radiation sources.
+       * The field is algebraic in QS and has no slots in the initial y. */
+      double metric[3] = {eta, (2.*k*k*eta + 3.*a*a*delta_rho/M2)/a_prime_over_a, 0.};
+      struct perturbations_workspace initial = {0};
+      initial.pvecback = ppw->pvecback;
+      initial.pvecmetric = metric;
+      initial.index_mt_eta = 0;
+      initial.index_mt_h_prime = 1;
+      initial.index_mt_x_smg = 2;
+      initial.delta_rho = delta_rho;
+      initial.delta_p = delta_p;
+      initial.rho_plus_p_theta = rho_plus_p_theta;
+      class_call(solve_qs_smg(pba, ppt, &initial, k, rho_r,
+                              rho_plus_p_theta + 4.*a_prime_over_a*delta_rho,
+                              &metric[2], &xp_smg),
+                 ppt->error_message, ppt->error_message);
+      x_smg = metric[2];
+      contribfromx = -ppw->pvecback[pba->index_bg_C0_smg]*a_prime_over_a*x_smg
+                     - 0.5*ppw->pvecback[pba->index_bg_braiding_over_phi_smg]*xp_smg;
+      class_test(!isfinite(contribfromx), ppt->error_message,
+                 "Non-finite delta_phi QS initial condition at k=%g, a=%g.", k, a);
+    }
+    else {
+      /* Eliminate h' with the 00 constraint in the V_x basis. The QS
+       * denominator is cs2num*(k/aH)^2 - mass. Primes denote conformal time. */
+      const double A9 = ppw->pvecback[pba->index_bg_A9_smg];
+      const double A9_p = ppw->pvecback[pba->index_bg_A9_prime_smg];
+      const double A12 = ppw->pvecback[pba->index_bg_A12_smg];
+      const double A16 = ppw->pvecback[pba->index_bg_A16_smg];
+      const double mass = (2.-bra)*A12/2. + 2.*A9*A16;
+      const double mass_p = ((2.-bra)*ppw->pvecback[pba->index_bg_A12_prime_smg] - bra_p*A12)/2.
+                          + 2.*(A9_p*A16 + A9*ppw->pvecback[pba->index_bg_A16_prime_smg]);
 
-    x_smg = (4. * cs2num * pow(k, 2) * M2 * eta + 6. * l2 * delta_rho * pow(a, 2) +
-              ((-2.) + bra) * 9. * bra * delta_p * pow(a, 2)) *
-             1. / 4. * pow(H, -1) * pow(M2, -1) * pow(a, -1) * pow(cs2num * pow(k, 2) + (-4.) * pow(H, 2) * l8 * pow(a, 2), -1);
+      x_smg = (4. * cs2num * pow(k, 2) * M2 * eta + 6. * (2.*A9) * delta_rho * pow(a, 2) +
+                ((-2.) + bra) * 9. * bra * delta_p * pow(a, 2)) *
+               1. / 4. * pow(H, -1) * pow(M2, -1) * pow(a, -1) * pow(cs2num * pow(k, 2) + (-1.) * pow(H, 2) * mass * pow(a, 2), -1);
 
-    g1 = cs2num * pow(k / (a * H), 2) - 4. * l8;
+      g1 = cs2num * pow(k / (a * H), 2) - mass;
 
-    g2 =  (2. - bra) * (g1 + (3. * bra + kin) * bra * rho_r * pow(H, -2) * pow(M2, -1) -
-          bra * cs2num * pow(k / (a * H), 2) / 2.) / 2. - 3. / 4. * (3. * bra + kin) * (rho_tot + p_tot) *
-          pow(H, -2) * l2 * pow(M2, -1);
+      g2 =  (2. - bra) * (g1 + (3. * bra + kin) * bra * rho_r * pow(H, -2) * pow(M2, -1) -
+            bra * cs2num * pow(k / (a * H), 2) / 2.) / 2. - 3. / 4. * (3. * bra + kin) * (rho_tot + p_tot) *
+            pow(H, -2) * (2.*A9) * pow(M2, -1);
 
-    g3 = -(2. * (2. - bra) * bra * rho_r - 3. * (rho_tot + p_tot) * l2) * (18. - 18. * (rho_tot + p_tot) * pow(H, -2) * pow(M2, -1) - 15. * bra - 2. * kin + 9. * (2. - bra) * (p_tot + p_smg) * pow(H, -2) -
-          2. * bra * pow(k / (a * H), 2)) * pow(H, -2) * pow(M2, -1) + 2. * (2. - bra) * cs2num * (5. - bra - 3. * (rho_tot + p_tot) * pow(M2, -1) * pow(H, -2) + 9. * (p_tot + p_smg) * pow(H, -2)) * pow(k / (a * H), 2) +
-          4. * (2. - bra) * (pow(k / (a * H), 2) * cs2num_p - 4. * l8_p) / (a * H);
+      g3 = -(2. * (2. - bra) * bra * rho_r - 3. * (rho_tot + p_tot) * (2.*A9)) * (18. - 18. * (rho_tot + p_tot) * pow(H, -2) * pow(M2, -1) - 15. * bra - 2. * kin + 9. * (2. - bra) * (p_tot + p_smg) * pow(H, -2) -
+            2. * bra * pow(k / (a * H), 2)) * pow(H, -2) * pow(M2, -1) + 2. * (2. - bra) * cs2num * (5. - bra - 3. * (rho_tot + p_tot) * pow(M2, -1) * pow(H, -2) + 9. * (p_tot + p_smg) * pow(H, -2)) * pow(k / (a * H), 2) +
+            4. * (2. - bra) * (pow(k / (a * H), 2) * cs2num_p - mass_p) / (a * H);
 
-    xp_smg = 3. / 2. * (pow(2. - bra, 2) * bra * pow(H, -2) * pow(M2, -1) * delta_rho_r +
-              (3. / 2. * (2. - bra) * cs2num * (p_tot + p_smg) * pow(H, -2) - pow(H, -2) * l2 * (p_tot + rho_tot) / M2 +
-              (2. - bra) * pow(H, -1) * cs2num_p / a / 3. + (2. - bra) * cs2num / 2. - cs2num * g3 / g1 / 12. +
-              2. / 3. * (2. - bra) * bra * rho_r * pow(H, -2) / M2) * pow(k / (a * H), 2) * eta + (2. - bra) * (cs2num - l2) * pow(M2 * a, -1) * pow(H, -3) * rho_plus_p_theta / 2. +
-              3. / 2. * (2. - bra) * ((2. - bra) * (-7. + 2. * run) / 4. * bra + 1. / 8. * bra * g3 / g1 - l2 -
-              9. / 4. * (2. - bra) * bra * (p_tot + p_smg) * pow(H, -2) - (1. - bra) * pow(a * H, -1) * bra_p) * pow(H, -2) * pow(M2, -1) * delta_p +
-              ((2. - bra) * bra * rho_r * pow(H, -2) * pow(M2, -1) - g3 / g1 * l2 / 8. - (6. * rho_tot / M2 - (2. - bra - 4. * run + 2. * bra * run) * pow(H, 2)) / 4. * pow(H, -2) * l2 -
-              3. / 4. * (2. / M2 - 6. + 3. * bra) * pow(H, -2) * l2 * p_tot + 9. / 4. * (2. - bra) * pow(H, -2) * l2 * p_smg + (2. - bra) / 2. * pow(H, -1) * l2_p * pow(a, -1)) * pow(M2, -1) * pow(H, -2) * delta_rho +
-              pow(2. - bra, 2) * bra * pow(H, -3) * pow(M2 * a, -1) * rho_plus_p_theta_r / 4.) * pow(g2, -1);
+      xp_smg = 3. / 2. * (pow(2. - bra, 2) * bra * pow(H, -2) * pow(M2, -1) * delta_rho_r +
+                (3. / 2. * (2. - bra) * cs2num * (p_tot + p_smg) * pow(H, -2) - pow(H, -2) * (2.*A9) * (p_tot + rho_tot) / M2 +
+                (2. - bra) * pow(H, -1) * cs2num_p / a / 3. + (2. - bra) * cs2num / 2. - cs2num * g3 / g1 / 12. +
+                2. / 3. * (2. - bra) * bra * rho_r * pow(H, -2) / M2) * pow(k / (a * H), 2) * eta + (2. - bra) * (cs2num - (2.*A9)) * pow(M2 * a, -1) * pow(H, -3) * rho_plus_p_theta / 2. +
+                3. / 2. * (2. - bra) * ((2. - bra) * (-7. + 2. * run) / 4. * bra + 1. / 8. * bra * g3 / g1 - (2.*A9) -
+                9. / 4. * (2. - bra) * bra * (p_tot + p_smg) * pow(H, -2) - (1. - bra) * pow(a * H, -1) * bra_p) * pow(H, -2) * pow(M2, -1) * delta_p +
+                ((2. - bra) * bra * rho_r * pow(H, -2) * pow(M2, -1) - g3 / g1 * (2.*A9) / 8. - (6. * rho_tot / M2 - (2. - bra - 4. * run + 2. * bra * run) * pow(H, 2)) / 4. * pow(H, -2) * (2.*A9) -
+                3. / 4. * (2. / M2 - 6. + 3. * bra) * pow(H, -2) * (2.*A9) * p_tot + 9. / 4. * (2. - bra) * pow(H, -2) * (2.*A9) * p_smg + (2. - bra) / 2. * pow(H, -1) * (2.*A9_p) * pow(a, -1)) * pow(M2, -1) * pow(H, -2) * delta_rho +
+                pow(2. - bra, 2) * bra * pow(H, -3) * pow(M2 * a, -1) * rho_plus_p_theta_r / 4.) * pow(g2, -1);
 
-    // Now test to make sure that x_smg_QS contribution to (0i) equation is small compared with that from radiation
-    // If fail -> quit
+      // Now test to make sure that x_smg_QS contribution to (0i) equation is small compared with that from radiation
+      // If fail -> quit
 
-    contribfromx = a * H / 2. * bra * xp_smg + (a * Hprime + pow(a_prime_over_a, 2) / 2. * bra +
-                    3. * a * a / (2. * M2) * 4. / 3. * rho_r) * x_smg;
+      contribfromx = a * H / 2. * bra * xp_smg + (a * Hprime + pow(a_prime_over_a, 2) / 2. * bra +
+                      3. * a * a / (2. * M2) * 4. / 3. * rho_r) * x_smg;
+    }
     contribfromtheta = 3. * a * a * rho_plus_p_theta / (2. * k * k * M2);
     contribratio = fabs(contribfromx / contribfromtheta);
 
@@ -2617,45 +2851,11 @@ int perturbations_isocurvature_cdm_ic_smg(
 
     int nexpo= 1;
 
-    double a = ppw->pvecback[pba->index_bg_a];
-    double H = ppw->pvecback[pba->index_bg_H];
-    double rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
-    double p_smg = ppw->pvecback[pba->index_bg_p_smg];
-
-    double wx = p_smg/rho_smg;
-    double Omx = rho_smg/pow(H,2);
-    double kin = ppw->pvecback[pba->index_bg_kineticity_smg];
-    double bra = ppw->pvecback[pba->index_bg_braiding_smg];
-    double bra_p = ppw->pvecback[pba->index_bg_braiding_prime_smg];
-    double dbra= bra_p/(a*H) ; //Read in log(a) diff of braiding
-    double run = ppw->pvecback[pba->index_bg_M2_running_smg];
-    double ten = ppw->pvecback[pba->index_bg_tensor_excess_smg];
-    double l1 = ppw->pvecback[pba->index_bg_lambda_1_smg];
-    double l2 = ppw->pvecback[pba->index_bg_lambda_2_smg];
-    double l3 = ppw->pvecback[pba->index_bg_lambda_3_smg];
-    double l4 = ppw->pvecback[pba->index_bg_lambda_4_smg];
-    double l5 = ppw->pvecback[pba->index_bg_lambda_5_smg];
-    double l6 = ppw->pvecback[pba->index_bg_lambda_6_smg];
-    double l7 = ppw->pvecback[pba->index_bg_lambda_7_smg];
-    double l8 = ppw->pvecback[pba->index_bg_lambda_8_smg];
-    double cs2num = ppw->pvecback[pba->index_bg_cs2num_smg];
-    double Dd = ppw->pvecback[pba->index_bg_kinetic_D_smg];
-    double M2 = ppw->pvecback[pba->index_bg_M2_smg];
-    double DelM2 = ppw->pvecback[pba->index_bg_delta_M2_smg];//M2-1
-
-    double amplitude;
-
     coeff_isocurv_smg = ppr->entropy_ini*fraccdm*om;
 
-    class_call(calc_extfld_ampl_smg(nexpo,  kin, bra, dbra, run, ten, DelM2, Omx, wx,
-                    l1, l2, l3, l4, l5, l6,l7,l8, cs2num, Dd, ppr->pert_ic_regulator_smg,
-                   &amplitude),
-             ppt->error_message,ppt->error_message);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _FALSE_),
+               ppt->error_message, ppt->error_message);
 
     if(ppt->perturbations_verbose > 5)
     {
@@ -2701,44 +2901,11 @@ int perturbations_isocurvature_b_ic_smg(
 
     int nexpo= 1;
 
-    double a = ppw->pvecback[pba->index_bg_a];
-    double H = ppw->pvecback[pba->index_bg_H];
-    double rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
-    double p_smg = ppw->pvecback[pba->index_bg_p_smg];
-
-    double wx = p_smg/rho_smg;
-    double Omx = rho_smg/pow(H,2);
-    double kin = ppw->pvecback[pba->index_bg_kineticity_smg];
-    double bra = ppw->pvecback[pba->index_bg_braiding_smg];
-    double bra_p = ppw->pvecback[pba->index_bg_braiding_prime_smg];
-    double dbra= bra_p/(a*H) ; //Read in log(a) diff of braiding
-    double run = ppw->pvecback[pba->index_bg_M2_running_smg];
-    double ten = ppw->pvecback[pba->index_bg_tensor_excess_smg];
-    double l1 = ppw->pvecback[pba->index_bg_lambda_1_smg];
-    double l2 = ppw->pvecback[pba->index_bg_lambda_2_smg];
-    double l3 = ppw->pvecback[pba->index_bg_lambda_3_smg];
-    double l4 = ppw->pvecback[pba->index_bg_lambda_4_smg];
-    double l5 = ppw->pvecback[pba->index_bg_lambda_5_smg];
-    double l6 = ppw->pvecback[pba->index_bg_lambda_6_smg];
-    double l7 = ppw->pvecback[pba->index_bg_lambda_7_smg];
-    double l8 = ppw->pvecback[pba->index_bg_lambda_8_smg];
-    double cs2num = ppw->pvecback[pba->index_bg_cs2num_smg];
-    double Dd = ppw->pvecback[pba->index_bg_kinetic_D_smg];
-    double M2 = ppw->pvecback[pba->index_bg_M2_smg];
-    double DelM2 = ppw->pvecback[pba->index_bg_delta_M2_smg];//M2-1
-
-    double amplitude;
-
     coeff_isocurv_smg = ppr->entropy_ini*fracb*om;
 
-    class_call(calc_extfld_ampl_smg(nexpo,  kin, bra, dbra, run, ten, DelM2, Omx, wx,
-                     l1, l2, l3, l4, l5, l6,l7,l8, cs2num, Dd, ppr->pert_ic_regulator_smg,
-                    &amplitude),
-              ppt->error_message,ppt->error_message);
-    amplitude *=2;  //calc_extfld_ampl_smg assumes h normalised to 1/2.
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _FALSE_),
+               ppt->error_message, ppt->error_message);
 
 
 
@@ -2789,34 +2956,6 @@ int perturbations_isocurvature_urd_ic_smg(
     /* NOTE: initial conditions are computed for EFT Horndeski. Beyond horndeski and background scalar field oscillations could be added */
     double coeff_isocurv_smg;
 
-    double a = ppw->pvecback[pba->index_bg_a];
-    double H = ppw->pvecback[pba->index_bg_H];
-    double rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
-    double p_smg = ppw->pvecback[pba->index_bg_p_smg];
-
-    double wx = p_smg/rho_smg;
-    double Omx = rho_smg/pow(H,2);
-    double kin = ppw->pvecback[pba->index_bg_kineticity_smg];
-    double bra = ppw->pvecback[pba->index_bg_braiding_smg];
-    double bra_p = ppw->pvecback[pba->index_bg_braiding_prime_smg];
-    double dbra= bra_p/(a*H) ; //Read in log(a) diff of braiding
-    double run = ppw->pvecback[pba->index_bg_M2_running_smg];
-    double ten = ppw->pvecback[pba->index_bg_tensor_excess_smg];
-    double l1 = ppw->pvecback[pba->index_bg_lambda_1_smg];
-    double l2 = ppw->pvecback[pba->index_bg_lambda_2_smg];
-    double l3 = ppw->pvecback[pba->index_bg_lambda_3_smg];
-    double l4 = ppw->pvecback[pba->index_bg_lambda_4_smg];
-    double l5 = ppw->pvecback[pba->index_bg_lambda_5_smg];
-    double l6 = ppw->pvecback[pba->index_bg_lambda_6_smg];
-    double l7 = ppw->pvecback[pba->index_bg_lambda_7_smg];
-    double l8 = ppw->pvecback[pba->index_bg_lambda_8_smg];
-    double cs2num = ppw->pvecback[pba->index_bg_cs2num_smg];
-    double Dd = ppw->pvecback[pba->index_bg_kinetic_D_smg];
-    double M2 = ppw->pvecback[pba->index_bg_M2_smg];
-    double DelM2 = ppw->pvecback[pba->index_bg_delta_M2_smg];//M2-1
-
-    double amplitude;
-
     // Dominant higher-order correction to BMT99 in the limit fracb*om*tau<<(k*tau)^2:
     // h = -fracnu/(36*(15+4*fracnu)) * (k*tau)^4
 
@@ -2824,28 +2963,18 @@ int perturbations_isocurvature_urd_ic_smg(
 
     coeff_isocurv_smg = ppr->entropy_ini * fracb*fracnu/fracg/10.*k*k * om/4;
 
-    class_call(calc_extfld_ampl_smg(nexpo,  kin, bra, dbra, run, ten, DelM2, Omx, wx,
-                     l1, l2, l3, l4, l5, l6,l7,l8, cs2num, Dd, ppr->pert_ic_regulator_smg,
-                    &amplitude),
-              ppt->error_message,ppt->error_message);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _FALSE_),
+               ppt->error_message, ppt->error_message);
 
     nexpo=4; //next-order term (tau^4) similar in size for h as tau^3 if start late
 
     coeff_isocurv_smg = ppr->entropy_ini * k*k*fracnu/1152.*
                         (-32.*k*k/(15.+4.*fracnu)- 9.*fracb*(fracb+fracg)*om*om/fracg/fracg);
 
-    class_call(calc_extfld_ampl_smg(nexpo,  kin, bra, dbra, run, ten, DelM2, Omx, wx,
-                     l1, l2, l3, l4, l5, l6,l7,l8, cs2num, Dd, ppr->pert_ic_regulator_smg,
-                    &amplitude),
-              ppt->error_message,ppt->error_message);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  += amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] += (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _TRUE_),
+               ppt->error_message, ppt->error_message);
 
 
     if(ppt->perturbations_verbose > 5)
@@ -2895,60 +3024,22 @@ int perturbations_isocurvature_urv_ic_smg(
 
     double coeff_isocurv_smg;
 
-    double a = ppw->pvecback[pba->index_bg_a];
-    double H = ppw->pvecback[pba->index_bg_H];
-    double rho_smg = ppw->pvecback[pba->index_bg_rho_smg];
-    double p_smg = ppw->pvecback[pba->index_bg_p_smg];
-
-    double wx = p_smg/rho_smg;
-    double Omx = rho_smg/pow(H,2);
-    double kin = ppw->pvecback[pba->index_bg_kineticity_smg];
-    double bra = ppw->pvecback[pba->index_bg_braiding_smg];
-    double bra_p = ppw->pvecback[pba->index_bg_braiding_prime_smg];
-    double dbra= bra_p/(a*H) ; //Read in log(a) diff of braiding
-    double run = ppw->pvecback[pba->index_bg_M2_running_smg];
-    double ten = ppw->pvecback[pba->index_bg_tensor_excess_smg];
-    double l1 = ppw->pvecback[pba->index_bg_lambda_1_smg];
-    double l2 = ppw->pvecback[pba->index_bg_lambda_2_smg];
-    double l3 = ppw->pvecback[pba->index_bg_lambda_3_smg];
-    double l4 = ppw->pvecback[pba->index_bg_lambda_4_smg];
-    double l5 = ppw->pvecback[pba->index_bg_lambda_5_smg];
-    double l6 = ppw->pvecback[pba->index_bg_lambda_6_smg];
-    double l7 = ppw->pvecback[pba->index_bg_lambda_7_smg];
-    double l8 = ppw->pvecback[pba->index_bg_lambda_8_smg];
-    double cs2num = ppw->pvecback[pba->index_bg_cs2num_smg];
-    double Dd = ppw->pvecback[pba->index_bg_kinetic_D_smg];
-    double M2 = ppw->pvecback[pba->index_bg_M2_smg];
-    double DelM2 = ppw->pvecback[pba->index_bg_delta_M2_smg];//M2-1
-
-    double amplitude;
-
     int nexpo=2;
 
     coeff_isocurv_smg = ppr->entropy_ini * 9./32. *k*om*fracnu*fracb/fracg;
 
-    class_call(calc_extfld_ampl_smg(nexpo,  kin, bra, dbra, run, ten, DelM2, Omx, wx,
-                     l1, l2, l3, l4, l5, l6,l7,l8, cs2num, Dd, ppr->pert_ic_regulator_smg,
-                    &amplitude),
-              ppt->error_message,ppt->error_message);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  = amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] = (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _FALSE_),
+               ppt->error_message, ppt->error_message);
 
     nexpo=3; //next-order term (tau^3) similar in size for h as tau^2 if start late
 
     coeff_isocurv_smg = ppr->entropy_ini * fracnu *
                         ( -3.*om*om*k/160.*fracb*(3*fracb+5*fracg)/fracg/fracg -4*k*k*k/15./(5.+4.*fracnu) );
 
-    class_call(calc_extfld_ampl_smg(nexpo,  kin, bra, dbra, run, ten, DelM2, Omx, wx,
-                     l1, l2, l3, l4, l5, l6,l7,l8, cs2num, Dd, ppr->pert_ic_regulator_smg,
-                    &amplitude),
-              ppt->error_message,ppt->error_message);
-    amplitude *=2; //calc_extfld_ampl_smg assumes h normalised to 1/2
-
-    ppw->pv->y[ppw->pv->index_pt_x_smg]  += amplitude*coeff_isocurv_smg*pow(tau,nexpo+1);
-    ppw->pv->y[ppw->pv->index_pt_x_prime_smg] += (nexpo+1)*a*ppw->pvecback[pba->index_bg_H]*ppw->pv->y[ppw->pv->index_pt_x_smg];
+    class_call(set_external_field_ic_smg(ppr, pba, ppt, ppw, tau, nexpo,
+                                          coeff_isocurv_smg*pow(tau,nexpo), _TRUE_),
+               ppt->error_message, ppt->error_message);
 
     if(ppt->perturbations_verbose > 5)
     {
@@ -2977,7 +3068,7 @@ int test_ini_grav_ic_smg(
                          ) {
   // test stability of gravitating_attr ICs
 
-  double kin, bra, run, ten, DelM2, Omx, wx;
+  double kin, bra, run, ten, DelM2, Omx;
   double c3, c2, c1,c0, den1, den2, ic_regulator_smg;
   double tau_ini, z_ref;
   int i;
@@ -3005,7 +3096,6 @@ int test_ini_grav_ic_smg(
              ppt->error_message);
 
   // define alphas
-  wx = pvecback[pba->index_bg_p_smg]/pvecback[pba->index_bg_rho_smg];
   Omx = pvecback[pba->index_bg_rho_smg]/pow(pvecback[pba->index_bg_H],2);
   kin = pvecback[pba->index_bg_kineticity_smg];
   bra = pvecback[pba->index_bg_braiding_smg];
@@ -3182,9 +3272,7 @@ int test_ini_extfld_ic_smg(
                            struct perturbations * ppt
                            ) {
 
-  double kin, bra, run, ten, DelM2, Omx, wx;
-  double l1,l2, l3, l4,l5,l6,l7,l8, cs2num, Dd;
-  double B1_smg, B2_smg;
+  double B1_smg, B2_smg, A1;
   double tau_ini, z_ref;
   double x_growth_smg;
   double * pvecback;
@@ -3207,38 +3295,19 @@ int test_ini_extfld_ic_smg(
              pba->error_message,
              ppt->error_message);
 
-  // look up alphas etc. at z_ref
-  wx = pvecback[pba->index_bg_p_smg]/pvecback[pba->index_bg_rho_smg];
-  Omx = pvecback[pba->index_bg_rho_smg]/pow(pvecback[pba->index_bg_H],2);
-  kin = pvecback[pba->index_bg_kineticity_smg];
-  bra = pvecback[pba->index_bg_braiding_smg];
-  run = pvecback[pba->index_bg_M2_running_smg];
-  ten = pvecback[pba->index_bg_tensor_excess_smg];
-  DelM2 = pvecback[pba->index_bg_delta_M2_smg];//M2-1
-  l1 = pvecback[pba->index_bg_lambda_1_smg];
-  l2 = pvecback[pba->index_bg_lambda_2_smg];
-  l3 = pvecback[pba->index_bg_lambda_3_smg];
-  l4 = pvecback[pba->index_bg_lambda_4_smg];
-  l5 = pvecback[pba->index_bg_lambda_5_smg];
-  l6 = pvecback[pba->index_bg_lambda_6_smg];
-  l7 = pvecback[pba->index_bg_lambda_7_smg];
-  l8 = pvecback[pba->index_bg_lambda_8_smg];
-  cs2num = pvecback[pba->index_bg_cs2num_smg];
-  Dd = pvecback[pba->index_bg_kinetic_D_smg];
-
-  B1_smg = (bra/Dd)*(bra/(2.*(-2 + bra)*(kin + l1)))*((-6 + kin)*l1 + 3*l4);
-  B1_smg +=  (3*pow(bra,3))*(l1/Dd)/(2.*(-2 + bra)*(kin + l1));
-  B1_smg += 2*(cs2num/Dd)*(3*bra*kin + pow(kin,2) - 3*l4)/(2.*(-2. + bra)*(kin + l1));
-  B1_smg += 2*(3*l2*l4/Dd + (kin/Dd)*(l1*l2 - 8*l7) - 8*l1/Dd*l7)/(2.*(-2 + bra)*(kin + l1));
-  B1_smg -= 2*(bra/Dd)*((kin*l1/(kin + l1) - 3*l1*l2/(kin + l1) + 3*l4/(kin + l1))/(2.*(-2 + bra)));
-
-  B2_smg =  8*(1 + DelM2)*(3*l2*l6/Dd + 4*kin*l8/Dd);
-  B2_smg += 4*(l1/Dd)*(8*(1 + DelM2)*l8 + l2*(12 - 12*Omx + (1 + DelM2)*(-12 + kin + Omx*(3 - 9*wx))));
-  B2_smg += 2*(bra/Dd)*bra*(6*(1 + DelM2)*l6 + l1*(12 - 12*Omx + (1 + DelM2)*(-30 + kin + 6*Omx*(1 - 3*wx))));
-  B2_smg += 3*pow(bra,3)*(1 + DelM2)*(l1/Dd)*(6 + Omx*(-1 + 3*wx));
-  B2_smg += 2*(cs2num/Dd)*(2*(1 + DelM2)*pow(kin,2) - 12*(1 + DelM2)*l6 + 3*kin*(8 - 8*Omx + (1 + DelM2)*(-8 + Omx*(2 - 6*wx) + bra*(6 + Omx*(-1 + 3*wx)))));
-  B2_smg -= 2*(bra/Dd)*(12*(1 + DelM2)*l6 + l1*(24 - 24*Omx + (1 + DelM2)*(2*kin - 3*(8 + 2*Omx*(-1 + 3*wx) + l2*(6 + Omx*(-1 + 3*wx))))));
-  B2_smg /= (4.*(-2 + bra)*(1 + DelM2)*(kin + l1));
+  double forced_exponent = 3.;
+  if (ppt->use_pert_var_deltaphi_smg) {
+    struct field_ic_smg ic;
+    double slope, deriv;
+    class_call_except(field_ic_source_smg(pba, pvecback, 2, &ic, &slope, &deriv, ppt->error_message),
+                      ppt->error_message, ppt->error_message, free(pvecback));
+    B1_smg = ic.friction;
+    B2_smg = ic.mass;
+    forced_exponent = 2. + (isfinite(slope) ? slope : 0.);
+  }
+  else {
+    external_field_coefficients_smg(pba, pvecback, 0., &B1_smg, &B2_smg, &A1);
+  }
 
   x_growth_smg = 0.5*(1.-B1_smg);
 
@@ -3248,8 +3317,8 @@ int test_ini_extfld_ic_smg(
 
   if (ppt->perturbations_verbose > 1) {
     printf("\nExternal field attractor ICs at z=%e. Standard solution for grav. field, h = (k tau)^2.\n",z_ref);
-    if(x_growth_smg<=3) {
-      printf("  smg evolves on standard attractor in external field with x_smg = k^2 tau^3;\n\n");
+    if(x_growth_smg<=forced_exponent) {
+      printf("  smg evolves on standard attractor in external field with x_smg proportional to tau^%g.\n\n",forced_exponent);
     }
     else{
       printf("  tachyonic instability in smg dominates, x_smg = k^2 tau^n with n=%f.\n",x_growth_smg);
@@ -3257,7 +3326,7 @@ int test_ini_extfld_ic_smg(
     }
   }
 
-  class_test_except(ppr->pert_ic_tolerance_smg>0 && (x_growth_smg > 3.+ppr->pert_ic_tolerance_smg),
+  class_test_except(ppr->pert_ic_tolerance_smg>0 && (x_growth_smg > forced_exponent+ppr->pert_ic_tolerance_smg),
                     ppt->error_message,
                     free(pvecback),
                     "\n   Cannot set initial conditions for smg: tachyonic instability dominates superhorizon attractor.\n");
@@ -3265,99 +3334,6 @@ int test_ini_extfld_ic_smg(
   free(pvecback);
 
   // If we get here, then initialise modes and evolve them!
-
-  return _SUCCESS_;
-}
-
-
-/**
- * Calculate the amplitude of x_smg in ext_field_attr ICs, both for
- * adiabatic and isocurvature. Since the scalar does not backreact,
- * the different Ad and ISOcurv solutions differ only by the exponent
- * in h, h = C*tau^n. The only n-dependent terms are in B3 and amplitude.
- *
- * @param params           Input: necessary parameters to calculate the amplitude
- * @param amplitude        Output: amplitude of x_smg
- * @return the error status
- */
-int calc_extfld_ampl_smg(
-                         int nexpo,  double kin, double bra, double dbra,
-                         double run, double ten, double DelM2, double Omx,
-                         double wx, double l1, double l2, double l3,
-                         double l4, double l5, double l6,double l7,double l8,
-                         double cs2num, double Dd, double ic_regulator_smg,
-                         double * amplitude
-                         ) {
-
-  /* Solutions assuming the alphas are small, i.e. x_smg does not gravitate but moves
-   * on an attractor provided by collapsing radiation. (w!=1/3 terms included properly here!)
-     // We have already tested for an RD tachyon at z=pert_ic_ini_z_ref_smg and it wasn't there.
-   * We can thus assume that h has the standard solution (tau^2 for adiabatic)
-   * and solve the x_smg e.o.m. assuming C1=C2=0.
-   *
-   *   x_smg = C1 tau^n1 + C2 tau^n2 + A k^2 tau^n
-   *
-   * This requires that if the tachyon has appeared at some later time, the system will be moving into it slowly.
-   *
-   * We do not correct any other fields, since it would be inconsistent to include them
-   * here, but not in the calculation of the exponent. If this is importnant, use gravitating_attr ICs.
-   *
-   *
-   * The on-attractor solution for the scalar velocity x_smg is x_smg = amplitude * k^2 tau^n * ppr->curvature_ini
-   * with amplitude = -B3/(6 + 3*B1 + B2).
-   */
-
-  double B1_smg, B2_smg, B3_smg, B3num_smg, B3denom_smg;
-  double den1, den2, den3, den4, reg_rescaled;
-
-  reg_rescaled = ic_regulator_smg*(fabs(bra)+fabs(kin)+fabs(l1)); //rescale the regulator to be proportional to the alphas
-
-  den1 = (2.*(-2 + bra)*(kin + l1));
-  if(reg_rescaled>0 && (fabs(den1)<reg_rescaled)) {
-    den1 = copysign(reg_rescaled,den1);
-  }
-
-  B1_smg = (bra/Dd)*(bra/den1)*((-6 + kin)*l1 + 3*l4);
-  B1_smg +=  (3*pow(bra,3))*(l1/Dd)/den1;
-  B1_smg += 2*(cs2num/Dd)*(3*bra*kin + pow(kin,2) - 3*l4)/(2.*(-2. + bra)*(kin + l1));
-  B1_smg += 2*(3*l2*l4/Dd + (kin/Dd)*(l1*l2 - 8*l7) - 8*l1/Dd*l7)/den1;
-  B1_smg -= 2*(bra/Dd)*((kin*l1/(kin + l1) - 3*l1*l2/(kin + l1) + 3*l4/(kin + l1))/(2.*(-2 + bra)));
-
-  den2 = (4.*(-2 + bra)*(1 + DelM2)*(kin + l1));
-  if(reg_rescaled>0 && (fabs(den2)<reg_rescaled)) {
-    den2 = copysign(reg_rescaled,den2);
-  }
-
-  B2_smg =  8*(1 + DelM2)*(3*l2*l6/Dd + 4*kin*l8/Dd);
-  B2_smg += 4*(l1/Dd)*(8*(1 + DelM2)*l8 + l2*(12 - 12*Omx + (1 + DelM2)*(-12 + kin + Omx*(3 - 9*wx))));
-  B2_smg += 2*(bra/Dd)*bra*(6*(1 + DelM2)*l6 + l1*(12 - 12*Omx + (1 + DelM2)*(-30 + kin + 6*Omx*(1 - 3*wx))));
-  B2_smg += 3*pow(bra,3)*(1 + DelM2)*(l1/Dd)*(6 + Omx*(-1 + 3*wx));
-  B2_smg += 2*(cs2num/Dd)*(2*(1 + DelM2)*pow(kin,2) - 12*(1 + DelM2)*l6 + 3*kin*(8 - 8*Omx + (1 + DelM2)*(-8 + Omx*(2 - 6*wx) + bra*(6 + Omx*(-1 + 3*wx)))));
-  B2_smg -= 2*(bra/Dd)*(12*(1 + DelM2)*l6 + l1*(24 - 24*Omx + (1 + DelM2)*(2*kin - 3*(8 + 2*Omx*(-1 + 3*wx) + l2*(6 + Omx*(-1 + 3*wx))))));
-  B2_smg /= den2;
-
-  den3 = ((2. * Omx)*(kin + l1));
-  reg_rescaled *=Omx;
-  if(reg_rescaled>0 && (fabs(den3)<reg_rescaled)) {
-    den3 = copysign(reg_rescaled,den3);
-  }
-  B3num_smg = ((-(((-2. + bra) * bra + 2 * l2) *
-  ((-2. + bra) * l1 - 4 * l3 + 2 * Dd * (-1. + nexpo))) +
-  cs2num * (-2 * (-2. + bra) * kin - 8 * l3 + 4 * Dd * (-1. + nexpo))) *
-  nexpo) / den3;
-
-  B3denom_smg = 4*(Dd/Omx)*(-2 + bra);
-
-  B3_smg = B3num_smg/B3denom_smg;
-
-  reg_rescaled = ic_regulator_smg*(fabs(B1_smg)+fabs(B2_smg));
-  den4 = B1_smg + B2_smg + nexpo + B1_smg*nexpo + pow(nexpo,2);
-
-  if(reg_rescaled>0 && (fabs(den4)<reg_rescaled)) {
-    den4 = copysign(reg_rescaled,den4);
-  }
-
-  *amplitude = -B3_smg/den4;
 
   return _SUCCESS_;
 }

@@ -1,0 +1,25 @@
+# Include the release notes and runnable examples referenced by the README.
+include RELEASE_NOTES.md default.ini explanatory.ini hi_class.ini *.pre
+recursive-include gravity_models *.ini
+
+# Ship the C core and runtime data needed by either wrapper.
+include Makefile
+graft include
+graft source
+graft tools
+graft main
+graft gravity_smg
+graft external
+prune external/RealSpaceInterface
+
+# Keep both wrappers available when switching WRAPPER in setup.py.
+include __init__.py python/setup.py python/hiclassy.pyx python/chiclassy.pxd
+recursive-include python/hiclassy *.py *.pyx *.pxd
+graft python/hiclassy_auto_gen
+prune python/hiclassy_auto_gen/generated
+include python/hiclassy_auto_gen/generated/README
+
+# Omit local Cython builds and compiled artifacts.
+exclude python/hiclassy.cpp python/hiclassy.c
+exclude python/hiclassy/hiclassy_auto.cpp python/hiclassy/hiclassy_auto.c
+global-exclude *.o *.opp *.a *.so *.dylib *.dll *.py[cod] *.gch
