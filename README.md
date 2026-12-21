@@ -138,14 +138,37 @@ python3 scripts/compare_versions.py
 # Compare uncommitted changes against the last commit
 python3 scripts/compare_versions.py HEAD
 
-# After merging master, check every example against the pre-merge branch
-python3 scripts/compare_versions.py HEAD^1 --all
-
-# Check the shared models against the incoming parent of a merge
-python3 scripts/compare_versions.py HEAD^2 --full
-
 # Select a commit, tag or branch and specific inputs
 python3 scripts/compare_versions.py master --models galileon_3 brans_dicke
+```
+
+#### While merging master into a feature branch
+
+After resolving and staging conflicts, **before committing the merge**,
+`HEAD` still points to the feature branch tip and `MERGE_HEAD` identifies
+the incoming master commit. The script defaults to `HEAD^1`, which at
+this stage is one commit earlier than the feature branch tip.
+
+```bash
+# Check all current examples against the pre-merge feature branch
+python3 scripts/compare_versions.py HEAD --all --full
+
+# Check the DHOST-only example against the pre-merge DHOST branch
+python3 scripts/compare_versions.py HEAD --full --models minimal_dhost
+
+# Check master's examples against incoming master, excluding branch-only models
+python3 scripts/compare_versions.py MERGE_HEAD --full --models $(git ls-tree -r --name-only MERGE_HEAD gravity_models | grep '\.ini$')
+```
+
+**Once the two-parent merge commit is HEAD**, Git removes `MERGE_HEAD`.
+Use the first parent for the pre-merge feature branch and the second
+parent for incoming master.
+
+```bash
+python3 scripts/compare_versions.py HEAD^1 --all --full
+python3 scripts/compare_versions.py HEAD^2 --full --models $(git ls-tree -r --name-only HEAD^2 gravity_models | grep '\.ini$')
+
+# Alternatively, select branch-specific examples
 python3 scripts/compare_versions.py HEAD^1 --models gravity_models/mgclass_*.ini
 python3 scripts/compare_versions.py HEAD^1 --models minimal_dhost --keep
 ```
@@ -159,11 +182,32 @@ matter power at z = 0 up to k = 0.1/Mpc, and TT through ell = 100.
 and lensing. Additional tables such as cold matter plus baryon power are
 also checked. Use self-contained input files as each run has a fresh directory.
 
-The default requires identical numerical values at the precision written
-by CLASS. Use e.g. `--rtol 1e-6 --atol 1e-12` to allow differences up to
-`atol + rtol * abs(reference)` per value. Sampling grids must still match
-exactly. A nonzero exit status indicates differences outside tolerance,
-non-finite data, missing outputs or an unsuccessful build or run.
+The summary table shows maximum fractional differences per output file and
+the column responsible for each background or angular-spectrum maximum.
+An asterisk marks a file outside tolerance. Parenthesized notes describe
+column changes relative to the reference. The script compares shared
+columns by name, matching duplicate labels by occurrence. Renaming a column
+counts as removing one and adding another. A table needs a shared coordinate
+and at least one shared data column.
+
+For each background data column, the script ignores a pair when both
+magnitudes are below `--background-floor` (default `1e-20`) in the units
+printed by CLASS. Set `--background-floor 0` to disable
+this filter. Grids, spectra and non-finite checks are unaffected.
+
+By default other shared values must agree exactly at the precision written by CLASS.
+Use e.g. `--rtol 1e-6 --atol 1e-12` to allow `atol + rtol * scale` per value.
+The scale is the absolute reference value, except for TE, Tφ and Eφ, which
+use the geometric mean of the corresponding reference auto-spectra when
+available. A change from zero with zero scale is reported as `inf`, even
+when covered by the absolute tolerance.
+
+Use `--grid-rtol 1e-8` to allow small fractional shifts in continuous
+coordinates when comparing corresponding rows. The default is exact grid
+matching. Multipoles must always match exactly. No interpolation is applied.
+A nonzero exit status indicates an out-of-tolerance result, invalid or
+missing data, or a build or run failure. `REF ERR` and `CUR ERR` identify
+which binary failed to produce the required outputs.
 Use `--keep` to retain the builds, inputs, logs and outputs for inspection.
 
 ## Weyl power and growth conventions
